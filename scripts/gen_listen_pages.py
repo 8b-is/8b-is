@@ -35,7 +35,7 @@ EPISODES = [
         "short": "O(1) AI: Marine Algorithm & MEM|8 Memory",
         "title": "O(1) AI: Inside the Wild Architecture of Marine Algorithm and MEM|8",
         "desc": "How O(1) salience detection and wave-based memory replace brute-force vector search with living, emotionally grounded recall.",
-        "src": "/podcasts/O(1) AI_ Inside the Wild Architecture of Marine Algorithm and MEM-8's Emotionally Charged Memory.mp3",
+        "src": "/podcasts/o1-ai.mp3",
         "tag": "Marine · MEM|8",
     },
     {
@@ -44,7 +44,7 @@ EPISODES = [
         "short": "Healing the MP3 Fracture & Audio Restoration",
         "title": "Healing the MP3 Fracture: Ultrasonic AI & Audio Restoration",
         "desc": "Why lossy audio compression flattens emotional resonance — and how Phoenix audio restoration brings living micro-timing back.",
-        "src": "/podcasts/Healing the MP3 Fracture_ Ultrasonic AI, Emotional Wellness, and the Radical _Consciousness Hypothesis_ of Audio Restoration.mp3",
+        "src": "/podcasts/mp3-fracture.mp3",
         "tag": "Phoenix Audio",
     },
     {
@@ -53,7 +53,7 @@ EPISODES = [
         "short": "The Phoenix Protocol: Jitter's Ghost & Authentic Audio",
         "title": "The Phoenix Protocol: Jitter's Ghost & Authentic Audio",
         "desc": "Decoding biological vulnerability, micro-jitter, and why authentic acoustic timing matters to human nervous systems.",
-        "src": "/podcasts/The Phoenix Protocol Decoding Biological Vulnerability, Jitter's Ghost, and the Golden Ratio of Authentic Audio.mp3",
+        "src": "/podcasts/phoenix-protocol.mp3",
         "tag": "Phoenix · Jitter",
     },
     {
@@ -62,7 +62,7 @@ EPISODES = [
         "short": "Wave-Based AI: Sensory Free Will & MEM|8",
         "title": "Wave-Based AI: Sensory Free Will & Unrivaled Memory with MEM|8",
         "desc": "How interference grids and wave memory unlock persistent identity, sensory agency, and sub-millisecond recall.",
-        "src": "/podcasts/Wave-Based AI_ Unleashing Sensory Free Will and Unrivaled Memory with MEM8 and Wave-RNN.mp3",
+        "src": "/podcasts/wave-ai.mp3",
         "tag": "Wave Memory",
     },
     {
@@ -71,7 +71,7 @@ EPISODES = [
         "short": "Beyond Big Data: Peak-Jitter & Biological Attention",
         "title": "Beyond Big Data: How Peak-Jitter & Biological Attention Revolutionize AI",
         "desc": "Why biological brains find truth in sparse peak-jitter events instead of drowning in trillion-token static datasets.",
-        "src": "/podcasts/Beyond Big Data_ How Peak-Jitter and Biological Attention Can Revolutionize AI.mp3",
+        "src": "/podcasts/beyond-big-data.mp3",
         "tag": "Peak-Jitter",
     },
     {
@@ -80,7 +80,7 @@ EPISODES = [
         "short": "Twisted Minds: Torsion-Based Memory & Creativity",
         "title": "Twisted Minds: How Torsion-Based Memory Ignites Creativity",
         "desc": "Exploring torsional phase geometry in MEM|8 and how nonlinear wave memory powers creative leaps and resilient reasoning.",
-        "src": "/podcasts/Twisted Minds_ How Torsion-Based Memory Ignites Creativity and Resilient Thinking (1).mp3",
+        "src": "/podcasts/twisted-minds.mp3",
         "tag": "Creativity · MEM|8",
     },
     {
@@ -89,7 +89,7 @@ EPISODES = [
         "short": "The Marine Algorithm: How Jitter Reveals Hidden Truths",
         "title": "The Marine Algorithm: How Jitter, Not Just Signal, Reveals Hidden Truths",
         "desc": "Bye-bye FFT: extracting exact integer period and harmonic salience in O(1) per sample from noisy real-world waves.",
-        "src": "/podcasts/The Marine Algorithm_ How Jitter, Not Just Signal, Reveals Hidden Truths in a Noisy World (1).mp3",
+        "src": "/podcasts/marine-algorithm.mp3",
         "tag": "O(1) Salience",
     },
     {
@@ -98,7 +98,7 @@ EPISODES = [
         "short": "Ultrasonic Consciousness & Silent Stress of Digital Audio",
         "title": "Ultrasonic Consciousness, Mechanosensitive Channels & Silent Digital Stress",
         "desc": "Examining how missing ultrasonic overtones affect mechanosensitive biology and calm listening.",
-        "src": "/podcasts/Ultrasonic Consciousness, Mechanosensitive Channels, and the Silent Stress of Digital Audio.mp3",
+        "src": "/podcasts/ultrasonic-consciousness.mp3",
         "tag": "Ultrasonic",
     },
     {
@@ -107,7 +107,7 @@ EPISODES = [
         "short": "How Losing Inaudible High Frequencies Flattens Mood",
         "title": "The Emotional Toll of Hearing Loss: Losing Inaudible High Frequencies",
         "desc": "What research reveals about high-frequency acoustics, emotional baseline, and restoring full-spectrum human presence.",
-        "src": "/podcasts/The Gendered Emotional Toll of Hearing Loss_ How Losing Inaudible High Frequencies Flattens Mood (1).mp3",
+        "src": "/podcasts/hearing-loss-mood.mp3",
         "tag": "Acoustics",
     },
     {
@@ -116,7 +116,7 @@ EPISODES = [
         "short": "Poisoned Packages & AI Supply-Chain Security",
         "title": "Poisoned Packages: Supply-Chain Attacks Against Coding Assistants",
         "desc": "How dependency poisoning manipulates AI assistants into suggesting vulnerabilities — and why sovereign verification matters.",
-        "src": "/podcasts/Poisoned Packages Brainwash Claude To Suggest Vulnerabilities.mp3",
+        "src": "/podcasts/poisoned-packages.mp3",
         "tag": "Security",
     },
     {
@@ -125,7 +125,7 @@ EPISODES = [
         "short": "Ayian Unpacked: Work-Backed Crypto & Hybrid Governance",
         "title": "Ayian Unpacked: Work-Backed Value, Persona-Bound Identity & Governance",
         "desc": "Rethinking digital value around verifiable real-world work, persistent persona identity, and transparent governance.",
-        "src": "/podcasts/Ayian Unpacked_ Work-Backed Crypto, Persona-Bound Value, and Hybrid Governance.mp3",
+        "src": "/podcasts/ayian-unpacked.mp3",
         "tag": "Governance",
     },
 ]

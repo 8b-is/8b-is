@@ -2551,7 +2551,7 @@ pub fn render_flagship_index_html(p: &CompanyPulseDispatch) -> String {
             </div>
 
             <div class="pod-row">
-              <button type="button" class="pod-item" data-pod-slug="o1-ai" data-pod-src="/podcasts/O(1) AI_ Inside the Wild Architecture of Marine Algorithm and MEM-8's Emotionally Charged Memory.mp3" data-pod-title="O(1) AI: Marine Algorithm &amp; MEM|8">
+              <button type="button" class="pod-item" data-pod-slug="o1-ai" data-pod-src="/podcasts/o1-ai.mp3" data-pod-title="O(1) AI: Marine Algorithm &amp; MEM|8">
                 <span>⚡ O(1) AI: Marine Algorithm &amp; MEM|8 Memory</span>
                 <small>Play ▶</small>
               </button>
@@ -2560,7 +2560,7 @@ pub fn render_flagship_index_html(p: &CompanyPulseDispatch) -> String {
             </div>
 
             <div class="pod-row">
-              <button type="button" class="pod-item" data-pod-slug="mp3-fracture" data-pod-src="/podcasts/Healing the MP3 Fracture_ Ultrasonic AI, Emotional Wellness, and the Radical _Consciousness Hypothesis_ of Audio Restoration.mp3" data-pod-title="Healing the MP3 Fracture">
+              <button type="button" class="pod-item" data-pod-slug="mp3-fracture" data-pod-src="/podcasts/mp3-fracture.mp3" data-pod-title="Healing the MP3 Fracture">
                 <span>🔊 Healing the MP3 Fracture &amp; Audio Restoration</span>
                 <small>Play ▶</small>
               </button>
@@ -2569,7 +2569,7 @@ pub fn render_flagship_index_html(p: &CompanyPulseDispatch) -> String {
             </div>
 
             <div class="pod-row">
-              <button type="button" class="pod-item" data-pod-slug="phoenix-protocol" data-pod-src="/podcasts/The Phoenix Protocol Decoding Biological Vulnerability, Jitter's Ghost, and the Golden Ratio of Authentic Audio.mp3" data-pod-title="The Phoenix Protocol: Jitter's Ghost">
+              <button type="button" class="pod-item" data-pod-slug="phoenix-protocol" data-pod-src="/podcasts/phoenix-protocol.mp3" data-pod-title="The Phoenix Protocol: Jitter's Ghost">
                 <span>🔥 The Phoenix Protocol: Jitter&rsquo;s Ghost &amp; Authentic Audio</span>
                 <small>Play ▶</small>
               </button>
@@ -2578,7 +2578,7 @@ pub fn render_flagship_index_html(p: &CompanyPulseDispatch) -> String {
             </div>
 
             <div class="pod-row">
-              <button type="button" class="pod-item" data-pod-slug="wave-ai" data-pod-src="/podcasts/Wave-Based AI_ Unleashing Sensory Free Will and Unrivaled Memory with MEM8 and Wave-RNN.mp3" data-pod-title="Wave-Based AI &amp; MEM|8">
+              <button type="button" class="pod-item" data-pod-slug="wave-ai" data-pod-src="/podcasts/wave-ai.mp3" data-pod-title="Wave-Based AI &amp; MEM|8">
                 <span>🌊 Wave-Based AI: Sensory Free Will &amp; MEM|8</span>
                 <small>Play ▶</small>
               </button>
@@ -2587,7 +2587,7 @@ pub fn render_flagship_index_html(p: &CompanyPulseDispatch) -> String {
             </div>
 
             <div class="pod-row">
-              <button type="button" class="pod-item" data-pod-slug="beyond-big-data" data-pod-src="/podcasts/Beyond Big Data_ How Peak-Jitter and Biological Attention Can Revolutionize AI.mp3" data-pod-title="Beyond Big Data: Peak-Jitter AI">
+              <button type="button" class="pod-item" data-pod-slug="beyond-big-data" data-pod-src="/podcasts/beyond-big-data.mp3" data-pod-title="Beyond Big Data: Peak-Jitter AI">
                 <span>📊 Beyond Big Data: Peak-Jitter &amp; Biological Attention</span>
                 <small>Play ▶</small>
               </button>
@@ -2596,7 +2596,7 @@ pub fn render_flagship_index_html(p: &CompanyPulseDispatch) -> String {
             </div>
 
             <div class="pod-row">
-              <button type="button" class="pod-item" data-pod-slug="twisted-minds" data-pod-src="/podcasts/Twisted Minds_ How Torsion-Based Memory Ignites Creativity and Resilient Thinking (1).mp3" data-pod-title="Twisted Minds: Torsion-Based Memory">
+              <button type="button" class="pod-item" data-pod-slug="twisted-minds" data-pod-src="/podcasts/twisted-minds.mp3" data-pod-title="Twisted Minds: Torsion-Based Memory">
                 <span>🌀 Twisted Minds: Torsion-Based Memory &amp; Creativity</span>
                 <small>Play ▶</small>
               </button>

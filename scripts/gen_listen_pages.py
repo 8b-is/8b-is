@@ -12,6 +12,24 @@ OUT_DIR = "/home/hue/source/8b-is/8b-is/public/listen"
 
 EPISODES = [
     {
+        "slug": "sovereign-family-ai",
+        "badge": "NEW · AIMORTALIZE · 18:47",
+        "short": "AImortalize: Turning Family History Into Sovereign AI",
+        "title": "AImortalize: Turning Family History Into Sovereign AI",
+        "desc": "Breaking the silence of dusty attic photo boxes with family-owned .m8 vaults, 3-Tier Consent, truthful provenance, and Grandma Jody's live Phoenix Room.",
+        "src": "/podcasts/sovereign-family-ai.mp3",
+        "tag": "AImortalize · MEM|8",
+    },
+    {
+        "slug": "compressing-a-life",
+        "badge": "NEW · AIMORTALIZE · 22:02",
+        "short": "AImortalize: Compressing a Human Life into 1.8 MB",
+        "title": "AImortalize: Compressing a Human Life into 1.8 MB",
+        "desc": "Inside grandma-jody.m8 (1,885,723 bytes), Smart Tree LOUDS succinct 64-byte topology, zero-float exact p/q math, and sovereign family memory vaults.",
+        "src": "/podcasts/compressing-a-life.mp3",
+        "tag": "MEM|8 · Zero-Float",
+    },
+    {
         "slug": "clockless-router",
         "badge": "NEW · AYEFIRE HARDWARE",
         "short": "The Clockless Bare-Metal Rust Router (AyeFire)",
@@ -284,7 +302,7 @@ def render_episode(idx: int) -> str:
     <header class="top-bar">
       <a class="brand" href="https://8b.is/"><span class="brand-dot">8b</span><span>8b.is &middot; Direct Listen</span></a>
       <nav class="top-links">
-        <a href="https://8b.is/listen/">All 13 Episodes</a>
+        <a href="https://8b.is/listen/">All {len(EPISODES)} Episodes</a>
         <a href="https://8b.is/#media">Watch &amp; Listen</a>
         <a href="https://8b.is/">Home</a>
       </nav>
@@ -455,7 +473,7 @@ def render_index() -> str:
         <a href="https://8b.is/">Home</a>
       </nav>
     </header>
-    <span class="eyebrow"><span class="dot"></span>13 SHAREABLE DIRECT-PLAY EPISODES</span>
+    <span class="eyebrow"><span class="dot"></span>{len(EPISODES)} SHAREABLE DIRECT-PLAY EPISODES</span>
     <h1>Send Anyone a Link &mdash; Instant Listening</h1>
     <p class="desc">Every episode has its own clean <code>https://8b.is/listen/&lt;slug&gt;</code> URL with rich chat previews and a front-and-center 1-tap player.</p>
     <div class="ep-list">

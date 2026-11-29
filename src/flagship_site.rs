@@ -2517,7 +2517,7 @@ pub fn render_flagship_index_html(p: &CompanyPulseDispatch) -> String {
           <div class="podcast-panel" id="podcast-shelf">
             <div class="card-kicker">
               <span style="color: var(--accent-2);">🎙️ NOTEBOOKLM AUDIO DEEP DIVES (PLAY &amp; SHARE INSTANTLY)</span>
-              <a href="/listen/">All 13 Direct Links ↗</a>
+              <a href="/listen/">All 15 Direct Links ↗</a>
             </div>
 
             <div class="pod-player-box">
@@ -2530,6 +2530,24 @@ pub fn render_flagship_index_html(p: &CompanyPulseDispatch) -> String {
                   <a id="pod-share-open" class="pod-open-link" href="/listen/" style="padding: 3px 9px;">Open ↗</a>
                 </span>
               </div>
+            </div>
+
+            <div class="pod-row">
+              <button type="button" class="pod-item" data-pod-slug="sovereign-family-ai" data-pod-src="/podcasts/sovereign-family-ai.mp3" data-pod-title="AImortalize: Turning Family History Into Sovereign AI">
+                <span>💛 NEW · Turning Family History Into Sovereign AI (AImortalize)</span>
+                <small>Play ▶</small>
+              </button>
+              <button type="button" class="pod-share-btn" data-share-slug="sovereign-family-ai" title="Copy direct 1-tap listening link">Share</button>
+              <a class="pod-open-link" href="/listen/sovereign-family-ai" title="Open direct listening page">↗</a>
+            </div>
+
+            <div class="pod-row">
+              <button type="button" class="pod-item" data-pod-slug="compressing-a-life" data-pod-src="/podcasts/compressing-a-life.mp3" data-pod-title="AImortalize: Compressing a Human Life into 1,885 KB">
+                <span>💾 NEW · Compressing a Human Life into 1,885 KB (MEM|8)</span>
+                <small>Play ▶</small>
+              </button>
+              <button type="button" class="pod-share-btn" data-share-slug="compressing-a-life" title="Copy direct 1-tap listening link">Share</button>
+              <a class="pod-open-link" href="/listen/compressing-a-life" title="Open direct listening page">↗</a>
             </div>
 
             <div class="pod-row">
@@ -2605,7 +2623,7 @@ pub fn render_flagship_index_html(p: &CompanyPulseDispatch) -> String {
             </div>
 
             <div style="display: flex; gap: 10px; flex-wrap: wrap; padding-top: 6px; border-top: 1px solid var(--line); font-family: var(--font-mono); font-size: 12px;">
-              <a href="/listen/">Direct Listen Links (All 13) ↗</a>
+              <a href="/listen/">Direct Listen Links (All 15) ↗</a>
               <a href="/notebook/ayefire/">AyeFire Studio ↗</a>
               <a href="/podcasts">Classic Shelf ↗</a>
               <a href="/phoenix/NoiseToHarmony.mp4">NoiseToHarmony.mp4 ↗</a>

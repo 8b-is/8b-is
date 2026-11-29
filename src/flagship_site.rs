@@ -1206,8 +1206,15 @@ pub fn render_flagship_index_html(p: &CompanyPulseDispatch) -> String {
       height: 36px;
     }}
 
+    .pod-row {{
+      display: flex;
+      align-items: stretch;
+      gap: 6px;
+    }}
+
     .pod-item {{
-      width: 100%;
+      flex: 1;
+      min-width: 0;
       text-align: left;
       background: var(--bg-card);
       border: 1px solid var(--line);
@@ -1231,6 +1238,40 @@ pub fn render_flagship_index_html(p: &CompanyPulseDispatch) -> String {
       font-size: 11px;
       color: var(--accent-2);
       white-space: nowrap;
+    }}
+    .pod-share-btn,
+    .pod-open-link {{
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 10px;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      background: var(--bg-card);
+      color: var(--accent);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      cursor: pointer;
+      text-decoration: none;
+      white-space: nowrap;
+    }}
+    .pod-share-btn:hover,
+    .pod-open-link:hover {{
+      border-color: var(--accent);
+      background: var(--bg-card-hover);
+      text-decoration: none;
+    }}
+    .pod-share-bar {{
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--muted);
+      padding-top: 6px;
+      border-top: 1px dashed var(--line);
     }}
 
     /* NotebookLM Visual Infographics Strip & Lightbox */
@@ -2472,61 +2513,101 @@ pub fn render_flagship_index_html(p: &CompanyPulseDispatch) -> String {
             </div>
           </div>
 
-          <!-- Instant NotebookLM Podcast Player (Local MP3s on 8b.is/podcasts) -->
-          <div class="podcast-panel">
+          <!-- Instant NotebookLM Podcast Player (Local MP3s + 1-Tap Direct Share Links on 8b.is/listen/<slug>) -->
+          <div class="podcast-panel" id="podcast-shelf">
             <div class="card-kicker">
-              <span style="color: var(--accent-2);">🎙️ NOTEBOOKLM AUDIO DEEP DIVES (PLAY INSTANTLY)</span>
-              <a href="/podcasts">All 11 Episodes ↗</a>
+              <span style="color: var(--accent-2);">🎙️ NOTEBOOKLM AUDIO DEEP DIVES (PLAY &amp; SHARE INSTANTLY)</span>
+              <a href="/listen/">All 13 Direct Links ↗</a>
             </div>
 
             <div class="pod-player-box">
-              <div style="font-family: var(--font-mono); font-size: 12px; color: var(--accent);" id="pod-now-playing">Select an episode below to listen right here</div>
+              <div style="font-family: var(--font-mono); font-size: 12px; color: var(--accent);" id="pod-now-playing">Select an episode below — or click Share to send a 1-tap listening link</div>
               <audio id="pod-audio" controls preload="none"></audio>
+              <div class="pod-share-bar" id="pod-share-bar" hidden>
+                <span>Direct link: <a id="pod-share-href" href="/listen/" style="color: var(--accent);">https://8b.is/listen/</a></span>
+                <span style="display: inline-flex; gap: 6px;">
+                  <button type="button" class="pod-share-btn" id="pod-share-copy" style="padding: 3px 9px;">Copy Link</button>
+                  <a id="pod-share-open" class="pod-open-link" href="/listen/" style="padding: 3px 9px;">Open ↗</a>
+                </span>
+              </div>
             </div>
 
-            <button type="button" class="pod-item" data-pod-src="/notebook/ayefire/ayefire-clockless-router.mp3" data-pod-title="AyeFire: The Clockless Bare-Metal Rust Router">
-              <span>🔥 NEW · The Clockless Bare-Metal Rust Router (AyeFire)</span>
-              <small>Play ▶</small>
-            </button>
+            <div class="pod-row">
+              <button type="button" class="pod-item" data-pod-slug="clockless-router" data-pod-src="/notebook/ayefire/ayefire-clockless-router.mp3" data-pod-title="AyeFire: The Clockless Bare-Metal Rust Router">
+                <span>🔥 NEW · The Clockless Bare-Metal Rust Router (AyeFire)</span>
+                <small>Play ▶</small>
+              </button>
+              <button type="button" class="pod-share-btn" data-share-slug="clockless-router" title="Copy direct 1-tap listening link">Share</button>
+              <a class="pod-open-link" href="/listen/clockless-router" title="Open direct listening page">↗</a>
+            </div>
 
-            <button type="button" class="pod-item" data-pod-src="/notebook/ayefire/ayefire-conscious-router.mp3" data-pod-title="AyeFire: The Conscious Bare-Metal Rust Router">
-              <span>🧠 NEW · The Conscious Bare-Metal Rust Router (AyeFire)</span>
-              <small>Play ▶</small>
-            </button>
+            <div class="pod-row">
+              <button type="button" class="pod-item" data-pod-slug="conscious-router" data-pod-src="/notebook/ayefire/ayefire-conscious-router.mp3" data-pod-title="AyeFire: The Conscious Bare-Metal Rust Router">
+                <span>🧠 NEW · The Conscious Bare-Metal Rust Router (AyeFire)</span>
+                <small>Play ▶</small>
+              </button>
+              <button type="button" class="pod-share-btn" data-share-slug="conscious-router" title="Copy direct 1-tap listening link">Share</button>
+              <a class="pod-open-link" href="/listen/conscious-router" title="Open direct listening page">↗</a>
+            </div>
 
-            <button type="button" class="pod-item" data-pod-src="/podcasts/O(1) AI_ Inside the Wild Architecture of Marine Algorithm and MEM-8's Emotionally Charged Memory.mp3" data-pod-title="O(1) AI: Marine Algorithm &amp; MEM|8">
-              <span>⚡ O(1) AI: Marine Algorithm &amp; MEM|8 Memory</span>
-              <small>Play ▶</small>
-            </button>
+            <div class="pod-row">
+              <button type="button" class="pod-item" data-pod-slug="o1-ai" data-pod-src="/podcasts/O(1) AI_ Inside the Wild Architecture of Marine Algorithm and MEM-8's Emotionally Charged Memory.mp3" data-pod-title="O(1) AI: Marine Algorithm &amp; MEM|8">
+                <span>⚡ O(1) AI: Marine Algorithm &amp; MEM|8 Memory</span>
+                <small>Play ▶</small>
+              </button>
+              <button type="button" class="pod-share-btn" data-share-slug="o1-ai" title="Copy direct 1-tap listening link">Share</button>
+              <a class="pod-open-link" href="/listen/o1-ai" title="Open direct listening page">↗</a>
+            </div>
 
-            <button type="button" class="pod-item" data-pod-src="/podcasts/Healing the MP3 Fracture_ Ultrasonic AI, Emotional Wellness, and the Radical _Consciousness Hypothesis_ of Audio Restoration.mp3" data-pod-title="Healing the MP3 Fracture">
-              <span>🔊 Healing the MP3 Fracture &amp; Audio Restoration</span>
-              <small>Play ▶</small>
-            </button>
+            <div class="pod-row">
+              <button type="button" class="pod-item" data-pod-slug="mp3-fracture" data-pod-src="/podcasts/Healing the MP3 Fracture_ Ultrasonic AI, Emotional Wellness, and the Radical _Consciousness Hypothesis_ of Audio Restoration.mp3" data-pod-title="Healing the MP3 Fracture">
+                <span>🔊 Healing the MP3 Fracture &amp; Audio Restoration</span>
+                <small>Play ▶</small>
+              </button>
+              <button type="button" class="pod-share-btn" data-share-slug="mp3-fracture" title="Copy direct 1-tap listening link">Share</button>
+              <a class="pod-open-link" href="/listen/mp3-fracture" title="Open direct listening page">↗</a>
+            </div>
 
-            <button type="button" class="pod-item" data-pod-src="/podcasts/The Phoenix Protocol Decoding Biological Vulnerability, Jitter's Ghost, and the Golden Ratio of Authentic Audio.mp3" data-pod-title="The Phoenix Protocol: Jitter's Ghost">
-              <span>🔥 The Phoenix Protocol: Jitter&rsquo;s Ghost &amp; Authentic Audio</span>
-              <small>Play ▶</small>
-            </button>
+            <div class="pod-row">
+              <button type="button" class="pod-item" data-pod-slug="phoenix-protocol" data-pod-src="/podcasts/The Phoenix Protocol Decoding Biological Vulnerability, Jitter's Ghost, and the Golden Ratio of Authentic Audio.mp3" data-pod-title="The Phoenix Protocol: Jitter's Ghost">
+                <span>🔥 The Phoenix Protocol: Jitter&rsquo;s Ghost &amp; Authentic Audio</span>
+                <small>Play ▶</small>
+              </button>
+              <button type="button" class="pod-share-btn" data-share-slug="phoenix-protocol" title="Copy direct 1-tap listening link">Share</button>
+              <a class="pod-open-link" href="/listen/phoenix-protocol" title="Open direct listening page">↗</a>
+            </div>
 
-            <button type="button" class="pod-item" data-pod-src="/podcasts/Wave-Based AI_ Unleashing Sensory Free Will and Unrivaled Memory with MEM8 and Wave-RNN.mp3" data-pod-title="Wave-Based AI &amp; MEM|8">
-              <span>🌊 Wave-Based AI: Sensory Free Will &amp; MEM|8</span>
-              <small>Play ▶</small>
-            </button>
+            <div class="pod-row">
+              <button type="button" class="pod-item" data-pod-slug="wave-ai" data-pod-src="/podcasts/Wave-Based AI_ Unleashing Sensory Free Will and Unrivaled Memory with MEM8 and Wave-RNN.mp3" data-pod-title="Wave-Based AI &amp; MEM|8">
+                <span>🌊 Wave-Based AI: Sensory Free Will &amp; MEM|8</span>
+                <small>Play ▶</small>
+              </button>
+              <button type="button" class="pod-share-btn" data-share-slug="wave-ai" title="Copy direct 1-tap listening link">Share</button>
+              <a class="pod-open-link" href="/listen/wave-ai" title="Open direct listening page">↗</a>
+            </div>
 
-            <button type="button" class="pod-item" data-pod-src="/podcasts/Beyond Big Data_ How Peak-Jitter and Biological Attention Can Revolutionize AI.mp3" data-pod-title="Beyond Big Data: Peak-Jitter AI">
-              <span>📊 Beyond Big Data: Peak-Jitter &amp; Biological Attention</span>
-              <small>Play ▶</small>
-            </button>
+            <div class="pod-row">
+              <button type="button" class="pod-item" data-pod-slug="beyond-big-data" data-pod-src="/podcasts/Beyond Big Data_ How Peak-Jitter and Biological Attention Can Revolutionize AI.mp3" data-pod-title="Beyond Big Data: Peak-Jitter AI">
+                <span>📊 Beyond Big Data: Peak-Jitter &amp; Biological Attention</span>
+                <small>Play ▶</small>
+              </button>
+              <button type="button" class="pod-share-btn" data-share-slug="beyond-big-data" title="Copy direct 1-tap listening link">Share</button>
+              <a class="pod-open-link" href="/listen/beyond-big-data" title="Open direct listening page">↗</a>
+            </div>
 
-            <button type="button" class="pod-item" data-pod-src="/podcasts/Twisted Minds_ How Torsion-Based Memory Ignites Creativity and Resilient Thinking (1).mp3" data-pod-title="Twisted Minds: Torsion-Based Memory">
-              <span>🌀 Twisted Minds: Torsion-Based Memory &amp; Creativity</span>
-              <small>Play ▶</small>
-            </button>
+            <div class="pod-row">
+              <button type="button" class="pod-item" data-pod-slug="twisted-minds" data-pod-src="/podcasts/Twisted Minds_ How Torsion-Based Memory Ignites Creativity and Resilient Thinking (1).mp3" data-pod-title="Twisted Minds: Torsion-Based Memory">
+                <span>🌀 Twisted Minds: Torsion-Based Memory &amp; Creativity</span>
+                <small>Play ▶</small>
+              </button>
+              <button type="button" class="pod-share-btn" data-share-slug="twisted-minds" title="Copy direct 1-tap listening link">Share</button>
+              <a class="pod-open-link" href="/listen/twisted-minds" title="Open direct listening page">↗</a>
+            </div>
 
             <div style="display: flex; gap: 10px; flex-wrap: wrap; padding-top: 6px; border-top: 1px solid var(--line); font-family: var(--font-mono); font-size: 12px;">
+              <a href="/listen/">Direct Listen Links (All 13) ↗</a>
               <a href="/notebook/ayefire/">AyeFire Studio ↗</a>
-              <a href="/podcasts">All Podcasts ↗</a>
+              <a href="/podcasts">Classic Shelf ↗</a>
               <a href="/phoenix/NoiseToHarmony.mp4">NoiseToHarmony.mp4 ↗</a>
               <a href="https://youtu.be/0r9uJafc9Sg" target="_blank" rel="noopener noreferrer">Phoenix Rising (YT) ↗</a>
             </div>
@@ -3709,22 +3790,96 @@ pub fn render_flagship_index_html(p: &CompanyPulseDispatch) -> String {
 
       var podAudio = document.getElementById("pod-audio");
       var podNow = document.getElementById("pod-now-playing");
+      var podShareBar = document.getElementById("pod-share-bar");
+      var podShareHref = document.getElementById("pod-share-href");
+      var podShareOpen = document.getElementById("pod-share-open");
+      var podShareCopy = document.getElementById("pod-share-copy");
       var podItems = document.querySelectorAll(".pod-item");
+      var currentShareUrl = "";
+
+      function copyDirectLink(url, btnEl, origLabel) {{
+        if (!url) return;
+        if (navigator.clipboard && navigator.clipboard.writeText) {{
+          navigator.clipboard.writeText(url).then(function () {{
+            if (btnEl) {{
+              btnEl.textContent = "Copied!";
+              window.setTimeout(function () {{ btnEl.textContent = origLabel; }}, 1600);
+            }}
+          }}).catch(function () {{ window.prompt("Copy podcast link:", url); }});
+        }} else {{
+          window.prompt("Copy podcast link:", url);
+        }}
+      }}
+
+      function selectPodItem(btn, autoPlay, scrollIntoView) {{
+        if (!btn) return;
+        var src = btn.getAttribute("data-pod-src");
+        var title = btn.getAttribute("data-pod-title") || "Podcast";
+        var slug = btn.getAttribute("data-pod-slug") || "";
+        for (var k = 0; k < podItems.length; k += 1) {{
+          podItems[k].classList.toggle("playing", podItems[k] === btn);
+        }}
+        if (podNow) podNow.textContent = "Now playing: " + title;
+        if (slug) {{
+          currentShareUrl = "https://8b.is/listen/" + slug;
+          if (podShareBar) podShareBar.hidden = false;
+          if (podShareHref) {{
+            podShareHref.textContent = currentShareUrl;
+            podShareHref.href = "/listen/" + slug;
+          }}
+          if (podShareOpen) podShareOpen.href = "/listen/" + slug;
+        }}
+        if (scrollIntoView) {{
+          var shelf = document.getElementById("podcast-shelf");
+          if (shelf && shelf.scrollIntoView) shelf.scrollIntoView({{ behavior: "smooth", block: "center" }});
+        }}
+        if (podAudio && src) {{
+          podAudio.src = encodeURI(src);
+          if (autoPlay) {{
+            podAudio.play().catch(function () {{
+              if (podNow) podNow.textContent = "Ready to play (tap ▶ below): " + title;
+            }});
+          }}
+        }}
+      }}
+
       for (var pi = 0; pi < podItems.length; pi += 1) {{
         podItems[pi].addEventListener("click", function (ev) {{
-          var btn = ev.currentTarget;
-          var src = btn.getAttribute("data-pod-src");
-          var title = btn.getAttribute("data-pod-title") || "Podcast";
-          for (var k = 0; k < podItems.length; k += 1) {{
-            podItems[k].classList.toggle("playing", podItems[k] === btn);
-          }}
-          if (podNow) podNow.textContent = "Now playing: " + title;
-          if (podAudio && src) {{
-            podAudio.src = encodeURI(src);
-            podAudio.play().catch(function () {{}});
-          }}
+          selectPodItem(ev.currentTarget, true, false);
         }});
       }}
+
+      var shareBtns = document.querySelectorAll("[data-share-slug]");
+      for (var sb = 0; sb < shareBtns.length; sb += 1) {{
+        shareBtns[sb].addEventListener("click", function (ev) {{
+          var b = ev.currentTarget;
+          var slug = b.getAttribute("data-share-slug");
+          copyDirectLink("https://8b.is/listen/" + slug, b, "Share");
+        }});
+      }}
+
+      if (podShareCopy) {{
+        podShareCopy.addEventListener("click", function () {{
+          copyDirectLink(currentShareUrl, podShareCopy, "Copy Link");
+        }});
+      }}
+
+      // Support deep-links directly on https://8b.is/?listen=<slug> or #listen=<slug>
+      try {{
+        var params = new URLSearchParams(window.location.search || "");
+        var deepSlug = params.get("listen") || "";
+        if (!deepSlug && window.location.hash && window.location.hash.indexOf("#listen=") === 0) {{
+          deepSlug = window.location.hash.slice(8);
+        }}
+        if (deepSlug) {{
+          for (var di = 0; di < podItems.length; di += 1) {{
+            if (podItems[di].getAttribute("data-pod-slug") === deepSlug) {{
+              selectPodItem(podItems[di], true, true);
+              break;
+            }}
+          }}
+        }}
+      }} catch (_) {{}}
 
       /* Infographic Full-Screen Lightbox */
       var lb = document.getElementById("lightbox");

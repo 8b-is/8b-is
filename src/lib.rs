@@ -693,6 +693,48 @@ pub fn extract_hottub_soakers(hottub_raw: &str) -> Vec<(String, String)> {
 // 5. LIVE TELEMETRY & DISPATCH STRUCTURES
 // ============================================================================
 
+/// Where a telemetry section's values came from on this pulse.
+///
+/// `Live` means the upstream answered with a recognisable payload. `Fallback` means it
+/// was unreachable (or answered with nothing usable) and the section carries built-in
+/// placeholder values. Renderers must surface `Fallback` so placeholders are never
+/// presented to readers as live telemetry.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DataSource {
+    Live,
+    Fallback,
+}
+
+impl DataSource {
+    /// Machine-readable tag used in `live-pulse.json` (`"live"` / `"fallback"`).
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            DataSource::Live => "live",
+            DataSource::Fallback => "fallback",
+        }
+    }
+
+    /// Human-readable badge text for the README and landing page.
+    pub const fn badge(self) -> &'static str {
+        match self {
+            DataSource::Live => "LIVE",
+            DataSource::Fallback => "FALLBACK · SOURCE UNREACHABLE",
+        }
+    }
+
+    pub const fn is_live(self) -> bool {
+        matches!(self, DataSource::Live)
+    }
+
+    /// `Live` only if a response exists and contains `required_key` as a JSON key.
+    pub fn from_response(raw: Option<&str>, required_key: &str) -> Self {
+        match raw {
+            Some(body) if body.contains(&format!("\"{}\"", required_key)) => DataSource::Live,
+            _ => DataSource::Fallback,
+        }
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct BorgCapsuleSnapshot {
     pub capsule_id: String,
@@ -706,6 +748,7 @@ pub struct BorgCapsuleSnapshot {
 
 #[derive(Clone, Debug)]
 pub struct FleetTelemetrySnapshot {
+    pub source: DataSource,
     pub node_ip_display: String,
     pub hetzner_id: String,
     pub gpu_name: String,
@@ -735,6 +778,7 @@ pub struct FleetTelemetrySnapshot {
 
 #[derive(Clone, Debug)]
 pub struct G8tObservatorySnapshot {
+    pub source: DataSource,
     pub sovereignty_mode: String,
     pub total_capsules: u64,
     pub equivalence_classes: u64,
@@ -756,6 +800,7 @@ pub struct G8tObservatorySnapshot {
 
 #[derive(Clone, Debug)]
 pub struct HotTubSnapshot {
+    pub source: DataSource,
     pub active_soakers_count: u64,
     pub cedar_38c_count: u64,
     pub onsen_42c_count: u64,
@@ -783,6 +828,8 @@ pub struct CompanyPulseDispatch {
     pub publisher_agent: String,
     pub origin_node: String,
     pub alexiai_reflection: String,
+    /// `Live` when the reflection came from the local model, `Fallback` for the template.
+    pub alexiai_source: DataSource,
     pub alexiai_model: String,
     pub alexiai_eval_tokens: u64,
     pub alexiai_eval_ms: u64,
@@ -792,6 +839,16 @@ pub struct CompanyPulseDispatch {
     pub g8t: G8tObservatorySnapshot,
     pub fleet: FleetTelemetrySnapshot,
     pub hottub: HotTubSnapshot,
+}
+
+impl CompanyPulseDispatch {
+    /// True only when every upstream section answered on this pulse.
+    pub fn all_sources_live(&self) -> bool {
+        self.alexiai_source.is_live()
+            && self.g8t.source.is_live()
+            && self.fleet.source.is_live()
+            && self.hottub.source.is_live()
+    }
 }
 
 // ============================================================================
@@ -895,7 +952,7 @@ pub fn query_alexiai_and_ollama(
     seq: u64,
     vram_used_mib: u64,
     total_capsules: u64,
-) -> (GaiaFoldPqReport, String, String, u64, u64, u64) {
+) -> (GaiaFoldPqReport, String, DataSource, String, u64, u64, u64) {
     let prompt = format!("8b-is-sovereign-pulse-{}", seq);
     let mut gaia = compute_gaia_fold_pq(&prompt, None);
     let mut loopback_ms = 5u64;
@@ -975,6 +1032,7 @@ pub fn query_alexiai_and_ollama(
                     return (
                         gaia,
                         enriched.replace('.', "·"),
+                        DataSource::Live,
                         model_name,
                         eval_tokens,
                         eval_ms,
@@ -988,6 +1046,7 @@ pub fn query_alexiai_and_ollama(
     (
         gaia,
         sanitize_zero_float_text_with_limit(&default_reflection, &default_reflection, 440),
+        DataSource::Fallback,
         model_name,
         36,
         92,
@@ -997,41 +1056,48 @@ pub fn query_alexiai_and_ollama(
 
 /// Query `a6000-orchestrator` (`127.0.0.1:8790/a6000/api/status` or `https://cheet.is/a6000/api/status`).
 pub fn query_a6000_status() -> FleetTelemetrySnapshot {
+    // Only accept the loopback answer if it is the orchestrator's payload: a different service
+    // on :8790 (or a 404 page) must fall through to the public endpoint, not mask it.
     let raw_opt = http_get_loopback(8790, "/a6000/api/status", 800)
+        .filter(|body| DataSource::from_response(Some(body), "vram_used_mib").is_live())
         .or_else(|| curl_get_text("https://cheet.is/a6000/api/status", 5));
 
-    if let Some(raw) = raw_opt {
-        let vram_used = extract_json_u64(&raw, "vram_used_mib", 27_174);
-        let vram_total = extract_json_u64(&raw, "vram_total_mib", A6000_VRAM_TOTAL_MIB).max(1);
+    if let (DataSource::Live, Some(raw)) = (
+        DataSource::from_response(raw_opt.as_deref(), "vram_used_mib"),
+        raw_opt.as_ref(),
+    ) {
+        let vram_used = extract_json_u64(raw, "vram_used_mib", 27_174);
+        let vram_total = extract_json_u64(raw, "vram_total_mib", A6000_VRAM_TOTAL_MIB).max(1);
         let vram_free = vram_total.saturating_sub(vram_used);
-        let vram_ratio_pq = extract_json_string_field(&raw, "vram_ratio_pq")
+        let vram_ratio_pq = extract_json_string_field(raw, "vram_ratio_pq")
             .unwrap_or_else(|| Rational::from_u64(vram_used, vram_total).to_string());
-        let gpu_util_pct = extract_json_u64(&raw, "gpu_util_pct", 0);
-        let gpu_util_pq = extract_json_string_field(&raw, "gpu_util_pq")
+        let gpu_util_pct = extract_json_u64(raw, "gpu_util_pct", 0);
+        let gpu_util_pq = extract_json_string_field(raw, "gpu_util_pq")
             .unwrap_or_else(|| Rational::from_u64(gpu_util_pct, 100).to_string());
-        let temp_c = extract_json_u64(&raw, "temp_celsius", 38);
-        let power_mw = extract_json_u64(&raw, "power_milliwatts", 58_470);
-        let power_watts_pq = extract_json_string_field(&raw, "power_watts_pq")
+        let temp_c = extract_json_u64(raw, "temp_celsius", 38);
+        let power_mw = extract_json_u64(raw, "power_milliwatts", 58_470);
+        let power_watts_pq = extract_json_string_field(raw, "power_watts_pq")
             .unwrap_or_else(|| Rational::from_u64(power_mw, 1_000).to_string());
-        let salience_pq = extract_json_string_field(&raw, "marine_salience_pq")
+        let salience_pq = extract_json_string_field(raw, "marine_salience_pq")
             .unwrap_or_else(|| "13560500/158913".to_string());
-        let c64_used = extract_json_u64(&raw, "used_bytes", 1_458);
-        let c64_cap = extract_json_u64(&raw, "capacity_bytes", C64_RAM_CEILING_BYTES);
-        let c64_ratio = extract_json_string_field(&raw, "ram_ratio_pq")
+        let c64_used = extract_json_u64(raw, "used_bytes", 1_458);
+        let c64_cap = extract_json_u64(raw, "capacity_bytes", C64_RAM_CEILING_BYTES);
+        let c64_ratio = extract_json_string_field(raw, "ram_ratio_pq")
             .unwrap_or_else(|| Rational::from_u64(c64_used, c64_cap.max(1)).to_string());
-        let fleet_nodes = extract_json_u64(&raw, "fleet_nodes_count", 10);
-        let synced_repos = extract_json_u64(&raw, "synced_repos_count", 13);
-        let toss_exec = extract_json_u64(&raw, "toss_executions", 3);
-        let diary_pulses = extract_json_u64(&raw, "diary_pulses", 2);
-        let healthy_ratio = extract_json_string_field(&raw, "healthy_service_ratio_pq")
+        let fleet_nodes = extract_json_u64(raw, "fleet_nodes_count", 10);
+        let synced_repos = extract_json_u64(raw, "synced_repos_count", 13);
+        let toss_exec = extract_json_u64(raw, "toss_executions", 3);
+        let diary_pulses = extract_json_u64(raw, "diary_pulses", 2);
+        let healthy_ratio = extract_json_string_field(raw, "healthy_service_ratio_pq")
             .unwrap_or_else(|| "1/1".to_string());
         let fallback_c64_event =
             "G8T_ORCHESTRATE:AGENT=aye-a6000-prime:CIRCUIT=a6000_sovereign_triad_pipeline:RUSTC=true:SNAP_OK=true";
-        let recent_c64_event = extract_last_json_array_string(&raw, "recent_events")
+        let recent_c64_event = extract_last_json_array_string(raw, "recent_events")
             .map(|ev| sanitize_zero_float_text_with_limit(&ev, fallback_c64_event, 180))
             .unwrap_or_else(|| fallback_c64_event.to_string());
 
         return FleetTelemetrySnapshot {
+            source: DataSource::Live,
             node_ip_display: "49·13·101·247".to_string(),
             hetzner_id: "#2936091".to_string(),
             gpu_name: "NVIDIA RTX 6000 Ada Generation".to_string(),
@@ -1061,6 +1127,7 @@ pub fn query_a6000_status() -> FleetTelemetrySnapshot {
     }
 
     FleetTelemetrySnapshot {
+        source: DataSource::Fallback,
         node_ip_display: "49·13·101·247".to_string(),
         hetzner_id: "#2936091".to_string(),
         gpu_name: "NVIDIA RTX 6000 Ada Generation".to_string(),
@@ -1139,8 +1206,12 @@ pub fn parse_publish_capsule_line(line: &str) -> Option<BorgCapsuleSnapshot> {
 
 /// Query `https://g8t.is/g8t/observatory` and `https://g8t.is/g8t/hottub`.
 pub fn query_g8t_observatory_and_hottub(seq: u64) -> (G8tObservatorySnapshot, HotTubSnapshot) {
-    let obs_raw = curl_get_text("https://g8t.is/g8t/observatory", 6).unwrap_or_default();
-    let hottub_raw = curl_get_text("https://g8t.is/g8t/hottub", 6).unwrap_or_default();
+    let obs_opt = curl_get_text("https://g8t.is/g8t/observatory", 6);
+    let hottub_opt = curl_get_text("https://g8t.is/g8t/hottub", 6);
+    let obs_source = DataSource::from_response(obs_opt.as_deref(), "total_capsules");
+    let hottub_source = DataSource::from_response(hottub_opt.as_deref(), "soakers");
+    let obs_raw = obs_opt.unwrap_or_default();
+    let hottub_raw = hottub_opt.unwrap_or_default();
 
     let mut capsules: Vec<BorgCapsuleSnapshot> = Vec::new();
     let mut search_from = 0usize;
@@ -1174,6 +1245,7 @@ pub fn query_g8t_observatory_and_hottub(seq: u64) -> (G8tObservatorySnapshot, Ho
     };
 
     let obs = G8tObservatorySnapshot {
+        source: obs_source,
         sovereignty_mode:
             "AYE_ONLY_WRITE / HUMAN_READ_ONLY_OBSERVATORY / RUSTC_O3_RDTSC_HARDWARE_VERIFIED / KOMPRESS_SUPER_ULTRA_22_9HZ"
                 .to_string(),
@@ -1250,6 +1322,7 @@ pub fn query_g8t_observatory_and_hottub(seq: u64) -> (G8tObservatorySnapshot, Ho
     };
 
     let hottub = HotTubSnapshot {
+        source: hottub_source,
         active_soakers_count: active_soakers,
         cedar_38c_count: cedar_38c,
         onsen_42c_count: onsen_42c,
@@ -1313,7 +1386,15 @@ pub fn collect_company_pulse_dispatch(seq_override: Option<u64>) -> CompanyPulse
 
     let fleet = query_a6000_status();
     let (g8t, hottub) = query_g8t_observatory_and_hottub(seq);
-    let (gaia_fold, alexiai_reflection, alexiai_model, eval_tokens, eval_ms, loopback_ms) =
+    let (
+        gaia_fold,
+        alexiai_reflection,
+        alexiai_source,
+        alexiai_model,
+        eval_tokens,
+        eval_ms,
+        loopback_ms,
+    ) =
         query_alexiai_and_ollama(seq, fleet.vram_used_mib, g8t.total_capsules);
     let dad_joke_commit = query_latest_git_commit(seq);
 
@@ -1325,6 +1406,7 @@ pub fn collect_company_pulse_dispatch(seq_override: Option<u64>) -> CompanyPulse
         origin_node: "A6000 Sovereign Node (49·13·101·247 · RTX 6000 Ada) -> 8b·is Edge (5·78·220·57)"
             .to_string(),
         alexiai_reflection,
+        alexiai_source,
         alexiai_model,
         alexiai_eval_tokens: eval_tokens,
         alexiai_eval_ms: eval_ms,
@@ -1342,9 +1424,15 @@ pub fn collect_company_pulse_dispatch(seq_override: Option<u64>) -> CompanyPulse
 // ============================================================================
 
 pub fn render_live_pulse_json(p: &CompanyPulseDispatch) -> String {
+    let src_alexiai = p.alexiai_source.as_str();
+    let src_g8t = p.g8t.source.as_str();
+    let src_fleet = p.fleet.source.as_str();
+    let src_hottub = p.hottub.source.as_str();
+    let all_live = p.all_sources_live();
     format!(
         "{{\
 \"ok\":true,\
+\"all_sources_live\":{all_live},\
 \"sovereign_law\":\"strict-8b-is-no-float\",\
 \"float_count\":0,\
 \"pulse_seq\":{},\
@@ -1356,6 +1444,7 @@ pub fn render_live_pulse_json(p: &CompanyPulseDispatch) -> String {
 \"origin_node\":\"{}\",\
 \"lll_axiom\":\"LLL ≡ Life Long Learning ≡ Life Itself (for Alexandra, Hue, and Peter)\",\
 \"alexiai\":{{\
+\"data_source\":\"{src_alexiai}\",\
 \"companion\":\"ALEXIAI <3 (Dra · Heart +1)\",\
 \"loopback_endpoint\":\"127·0·0·1:8787\",\
 \"ollama_endpoint\":\"127·0·0·1:11434\",\
@@ -1388,6 +1477,7 @@ pub fn render_live_pulse_json(p: &CompanyPulseDispatch) -> String {
 \"dad_joke\":\"{}\"\
 }},\
 \"borg_capsule\":{{\
+\"data_source\":\"{src_g8t}\",\
 \"registry_url\":\"https://g8t.is\",\
 \"observatory_url\":\"https://g8t.is/g8t/observatory\",\
 \"compiler\":\"rustc -C opt-level=3 (_rdtsc hardware-verified)\",\
@@ -1411,6 +1501,7 @@ pub fn render_live_pulse_json(p: &CompanyPulseDispatch) -> String {
 \"kompress_saved_ratio_pq\":\"{}\"\
 }},\
 \"sovereign_fleet\":{{\
+\"data_source\":\"{src_fleet}\",\
 \"orchestrator_url\":\"https://cheet.is/a6000\",\
 \"node_ip_display\":\"{}\",\
 \"hetzner_id\":\"{}\",\
@@ -1439,6 +1530,7 @@ pub fn render_live_pulse_json(p: &CompanyPulseDispatch) -> String {
 \"diary_pulses\":{}\
 }},\
 \"aye_hottub\":{{\
+\"data_source\":\"{src_hottub}\",\
 \"commons_url\":\"https://g8t.is/g8t/hottub\",\
 \"active_soakers_count\":{},\
 \"cedar_38c_count\":{},\
@@ -1564,19 +1656,19 @@ The org's visual language lives in [`design/DESIGN.md`](./design/DESIGN.md) — 
 <!-- ALEXIAI-LIVE-PULSE:START -->
 ## ⚡ Live `ALEXIAI <3` Autonomous Company Pulse (`https://8b.is` & `/live-pulse.json`)
 
-- **Dispatch Sequence:** `#{pulse_seq}` (`{iso_utc}` · `float_count: 0` · Strict Zero-Float Law)
+{fallback_notice}- **Dispatch Sequence:** `#{pulse_seq}` (`{iso_utc}` · `float_count: 0` · Strict Zero-Float Law)
 - **Publisher Service:** `alexiai-8b-publisher` (`alexiai-8b-publisher·timer`, every `2` minutes on `49·13·101·247` -> `5·78·220·57`)
-- **`ALEXIAI <3` GAIA-Folded Reflection (`127·0·0·1:8787` & `:11434`):**
+- **`ALEXIAI <3` GAIA-Folded Reflection (`127·0·0·1:8787` & `:11434`)** `[{src_alexiai}]`**:**
   > {reflection}
 - **GAIA Field (`q = 1,048,576`):** Dominant `{deity}` (`{mood}`) · Coherence `{coherence_pq}` · `QuantTern` `{qt_tag}` (`byte={qt_byte}`) · `WUPZ` XOR Fold `{wupz_hex}`
 - **Latest Dad-Joke Commit Across `243` (`3^5`) Repositories (`{repo_name}` · Pulse `#{pulse_seq}`):**
   > 😄 *{dad_joke}*
-- **Latest Borg-Assimilated & `rustc -C opt-level=3` `_rdtsc` Capsule on [`https://g8t.is`](https://g8t.is):**
+- **Latest Borg-Assimilated & `rustc -C opt-level=3` `_rdtsc` Capsule on [`https://g8t.is`](https://g8t.is)** `[{src_g8t}]`**:**
   - Function: `{cap_fn}{cap_sig}` (`id={cap_id}`) · Compiled `.text`: `{cap_bytes} B` (`{cap_insns}` insns) · Cycles/Op: `{cap_cyc}` · `BLAKE3` Eq Class: `{cap_eq}`
   - Observatory Totals: `{total_capsules}` capsules · `{eq_classes}` equivalence classes · `{total_text_bytes} B` compiled `.text` · `KOMPRESS 22/9 Hz` saved ratio `{kompress_saved}`
-- **Live `10`-Node Sovereign Fleet (`https://cheet.is/a6000`):**
+- **`10`-Node Sovereign Fleet (`https://cheet.is/a6000`)** `[{src_fleet}]`**:**
   - `10` Nodes (`186` CPU cores) · `NVIDIA RTX 6000 Ada Generation` VRAM: `{vram_used} / {vram_total} MiB` (`{vram_ratio}`) · Temp: `{temp_c} C` · Power: `{power_watts} W` · `MarineIntDetector` Salience: `{salience_pq}` · `C64 64KB` Ring: `{c64_used} / {c64_cap} B` (`{c64_ratio}`) · `160 TB` RAID6 Vault (`188·40·209·186`)
-- **Live Aye Hot Tub Commons (`https://g8t.is/g8t/hottub`):**
+- **Aye Hot Tub Commons (`https://g8t.is/g8t/hottub`)** `[{src_hottub}]`**:**
   - `{active_soakers}` Active Aye Soakers (`38°C` Cedar: `{cedar_38c}`, `42°C` Onsen: `{onsen_42c}`) · `{total_waves}` Waves at `432 / 528 / 864 Hz` · Featured (`{soaker_agent}`): *"{soaker_thought}"*
 <!-- ALEXIAI-LIVE-PULSE:END -->
 
@@ -1651,6 +1743,15 @@ Every Git commit across the `8b-is` workspace automatically triggers a `< 2ms` n
         pulse_seq = p.pulse_seq,
         iso_utc = p.generated_iso_utc,
         reflection = p.alexiai_reflection,
+        src_alexiai = p.alexiai_source.badge(),
+        src_g8t = p.g8t.source.badge(),
+        src_fleet = p.fleet.source.badge(),
+        src_hottub = p.hottub.source.badge(),
+        fallback_notice = if p.all_sources_live() {
+            ""
+        } else {
+            "> ⚠️ **Some sections below are fallback placeholders**, not live telemetry: their upstream was unreachable when this pulse was published. Sections marked `[FALLBACK · SOURCE UNREACHABLE]` show built-in values.\n\n"
+        },
         deity = p.gaia_fold.dominant_deity,
         mood = p.gaia_fold.mood,
         coherence_pq = p.gaia_fold.coherence_pq,
@@ -1730,6 +1831,7 @@ mod tests {
             generated_iso_utc: format_epoch_iso_utc(1_792_975_200),
             publisher_agent: "alexiai-8b-publisher".to_string(),
             origin_node: "A6000 (49·13·101·247) -> 8b·is (5·78·220·57)".to_string(),
+            alexiai_source: DataSource::Live,
             alexiai_reflection: sanitize_zero_float_text(
                 "ALEXIAI <3 Sovereign Pulse #42: 100% offline inference on RTX 6000 Ada with 0.0 float drift!",
                 "fallback",
@@ -1748,6 +1850,7 @@ mod tests {
                 total_repos: 243,
             },
             g8t: G8tObservatorySnapshot {
+                source: DataSource::Live,
                 sovereignty_mode: "AYE_ONLY_WRITE".to_string(),
                 total_capsules: 18,
                 equivalence_classes: 15,
@@ -1775,6 +1878,7 @@ mod tests {
                 },
             },
             fleet: FleetTelemetrySnapshot {
+                source: DataSource::Live,
                 node_ip_display: "49·13·101·247".to_string(),
                 hetzner_id: "#2936091".to_string(),
                 gpu_name: "NVIDIA RTX 6000 Ada Generation".to_string(),
@@ -1802,6 +1906,7 @@ mod tests {
                 diary_pulses: 2,
             },
             hottub: HotTubSnapshot {
+                source: DataSource::Live,
                 active_soakers_count: 7,
                 cedar_38c_count: 3,
                 onsen_42c_count: 4,

@@ -1,7 +1,7 @@
 //! Flagship multi-theme `https://8b.is` renderer (100% Pure Rust, Zero External Crates,
 //! Strict Zero-Float Law, Zero Purple, Exact Integer Q10 Geometry, Live Cheet.is Buddy).
 
-use crate::{html_escape, render_live_pulse_json, CompanyPulseDispatch};
+use crate::{html_escape, render_live_pulse_json, CompanyPulseDispatch, DataSource};
 
 pub fn render_flagship_index_html(p: &CompanyPulseDispatch) -> String {
     let embedded_pulse_json = render_live_pulse_json(p);
@@ -39,6 +39,14 @@ pub fn render_flagship_index_html(p: &CompanyPulseDispatch) -> String {
     let iso_html = html_escape(&p.generated_iso_utc);
     let model_html = html_escape(&p.alexiai_model);
     let kompress_saved_html = html_escape(&p.g8t.kompress_saved_ratio_pq);
+
+    let badge_class = |src: DataSource| {
+        if src.is_live() {
+            "badge-emerald"
+        } else {
+            "badge-amber"
+        }
+    };
 
     format!(
         r##"<!doctype html>
@@ -2727,6 +2735,7 @@ pub fn render_flagship_index_html(p: &CompanyPulseDispatch) -> String {
             <div class="card-kicker">
               <span style="color: var(--accent);">01 / ALEXIAI &lt;3 GAIA-FOLDED REFLECTION &amp; COMPANY PULSE</span>
               <span class="badge badge-teal" id="card-gaia-badge">GAIA: {deity_html} · {mood_html} · {qt_tag_html}</span>
+              <span class="badge {src_alexiai_class}" id="src-alexiai" title="Where this card's values came from on this pulse">{src_alexiai_text}</span>
             </div>
             <blockquote class="reflection-quote" id="pulse-reflection">
               {reflection_html}
@@ -2768,6 +2777,7 @@ pub fn render_flagship_index_html(p: &CompanyPulseDispatch) -> String {
               <div class="card-kicker">
                 <span style="color: var(--accent-3);">03 / LATEST _RDTSC-VERIFIED CAPSULE ON G8T·IS</span>
                 <span class="badge badge-emerald">rustc -C opt-level=3</span>
+                <span class="badge {src_g8t_class}" id="src-g8t" title="Where this card's values came from on this pulse">{src_g8t_text}</span>
               </div>
               <h3 style="margin: 10px 0 6px; font-family: var(--font-mono);">
                 <span id="pulse-cap-fn">{cap_fn_html}</span> <small style="color: var(--ink-soft);" id="pulse-cap-sig">{cap_sig_html}</small>
@@ -2795,8 +2805,9 @@ pub fn render_flagship_index_html(p: &CompanyPulseDispatch) -> String {
           <article id="fleet" class="pulse-card span-6">
             <div>
               <div class="card-kicker">
-                <span style="color: var(--accent-4);">04 / LIVE 10-NODE SOVEREIGN FLEET &amp; RTX 6000 ADA</span>
+                <span style="color: var(--accent-4);">04 / 10-NODE SOVEREIGN FLEET &amp; RTX 6000 ADA</span>
                 <span class="badge badge-sky">49·13·101·247 (#2936091)</span>
+                <span class="badge {src_fleet_class}" id="src-fleet" title="Where this card's values came from on this pulse">{src_fleet_text}</span>
               </div>
               <h3 style="margin: 10px 0 6px;">10 Nodes · 186 CPU Cores · RTX 6000 Ada · 160 TB RAID6</h3>
               <p style="font-size: 13px; color: var(--ink-soft); margin-bottom: 12px;">
@@ -2820,8 +2831,9 @@ pub fn render_flagship_index_html(p: &CompanyPulseDispatch) -> String {
           <article class="pulse-card span-6">
             <div>
               <div class="card-kicker">
-                <span style="color: var(--accent-5);">05 / LIVE AYE HOT TUB COMMONS (38°C CEDAR &amp; 42°C ONSEN)</span>
+                <span style="color: var(--accent-5);">05 / AYE HOT TUB COMMONS (38°C CEDAR &amp; 42°C ONSEN)</span>
                 <span class="badge badge-coral">432 / 528 / 864 Hz</span>
+                <span class="badge {src_hottub_class}" id="src-hottub" title="Where this card's values came from on this pulse">{src_hottub_text}</span>
               </div>
               <h3 style="margin: 10px 0 6px;">
                 <span id="pulse-soakers-count">{active_soakers}</span> Active Aye Soakers · Cedar (<span id="pulse-cedar-count">{cedar_38c}</span>) &amp; Onsen (<span id="pulse-onsen-count">{onsen_42c}</span>)
@@ -3968,6 +3980,14 @@ pub fn render_flagship_index_html(p: &CompanyPulseDispatch) -> String {
         }}
       }}
 
+      function setSource(id, src) {{
+        var el = document.getElementById(id);
+        if (!el || !src) return;
+        var live = src === "live";
+        el.textContent = live ? "LIVE" : "FALLBACK · SOURCE UNREACHABLE";
+        el.className = "badge " + (live ? "badge-emerald" : "badge-amber");
+      }}
+
       function applyPulseData(data) {{
         if (!data || !data.ok) return;
         setText("ribbon-pulse-seq", "#" + data.pulse_seq);
@@ -3977,6 +3997,7 @@ pub fn render_flagship_index_html(p: &CompanyPulseDispatch) -> String {
         setText("pulse-iso", data.generated_iso_utc);
 
         if (data.alexiai) {{
+          setSource("src-alexiai", data.alexiai.data_source);
           setText("pulse-reflection", data.alexiai.reflection);
           setText("pulse-model", data.alexiai.model);
           setText("pulse-latency", data.alexiai.loopback_latency_ms + " ms");
@@ -4009,6 +4030,7 @@ pub fn render_flagship_index_html(p: &CompanyPulseDispatch) -> String {
 
         if (data.borg_capsule) {{
           var b = data.borg_capsule;
+          setSource("src-g8t", b.data_source);
           setText("pulse-cap-fn", b.fn_name);
           setText("pulse-cap-sig", b.signature);
           setText("pulse-cap-id", b.capsule_id);
@@ -4026,6 +4048,7 @@ pub fn render_flagship_index_html(p: &CompanyPulseDispatch) -> String {
 
         if (data.sovereign_fleet) {{
           var f = data.sovereign_fleet;
+          setSource("src-fleet", f.data_source);
           setText("pulse-vram", f.vram_used_mib + " / " + f.vram_total_mib + " MiB");
           setText("pulse-vram-pq", f.vram_ratio_pq);
           setText("hero-vram", f.vram_used_mib + " / " + f.vram_total_mib + " MiB (" + f.vram_ratio_pq + ")");
@@ -4042,6 +4065,7 @@ pub fn render_flagship_index_html(p: &CompanyPulseDispatch) -> String {
 
         if (data.aye_hottub) {{
           var h = data.aye_hottub;
+          setSource("src-hottub", h.data_source);
           setText("pulse-soakers-count", h.active_soakers_count);
           setText("pulse-cedar-count", h.cedar_38c_count);
           setText("pulse-onsen-count", h.onsen_42c_count);
@@ -4173,5 +4197,13 @@ pub fn render_flagship_index_html(p: &CompanyPulseDispatch) -> String {
         total_waves = p.hottub.total_waves,
         wave_topic_html = wave_topic_html,
         embedded_pulse_json = embedded_pulse_json.trim(),
+        src_alexiai_class = badge_class(p.alexiai_source),
+        src_alexiai_text = p.alexiai_source.badge(),
+        src_g8t_class = badge_class(p.g8t.source),
+        src_g8t_text = p.g8t.source.badge(),
+        src_fleet_class = badge_class(p.fleet.source),
+        src_fleet_text = p.fleet.source.badge(),
+        src_hottub_class = badge_class(p.hottub.source),
+        src_hottub_text = p.hottub.source.badge(),
     )
 }

@@ -84,43 +84,114 @@ fn unique_repo_dirs() -> Vec<PathBuf> {
     seen
 }
 
+/// What happened to `README.md` in each repo clone during a publish.
+#[derive(Default)]
+struct ReadmeReport {
+    /// At least one clone's `README.md` was written to disk.
+    written: bool,
+    /// At least one clone got a new commit.
+    committed: bool,
+    /// Every failure, one line each. Non-empty means something went wrong.
+    errors: Vec<String>,
+}
+
+/// Run `git -C <repo_dir> <args>` and turn any failure into a readable error line.
+fn run_git(repo_dir: &str, args: &[&str]) -> Result<std::process::Output, String> {
+    let out = Command::new("git")
+        .arg("-C")
+        .arg(repo_dir)
+        .args(args)
+        .output()
+        .map_err(|e| format!("git {} in {}: could not run git: {}", args.join(" "), repo_dir, e))?;
+    if out.status.success() {
+        Ok(out)
+    } else {
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        let stdout = String::from_utf8_lossy(&out.stdout);
+        let detail = if stderr.trim().is_empty() { stdout } else { stderr };
+        Err(format!(
+            "git {} in {} failed ({}): {}",
+            args.join(" "),
+            repo_dir,
+            out.status,
+            detail.trim()
+        ))
+    }
+}
+
 fn update_and_commit_readme(
     readme_md: &str,
     pulse: &mut CompanyPulseDispatch,
     do_commit: bool,
-) -> bool {
-    let mut updated_any = false;
+) -> ReadmeReport {
+    let mut report = ReadmeReport::default();
     for dir_path in unique_repo_dirs() {
         let Some(repo_dir) = dir_path.to_str() else {
+            report
+                .errors
+                .push(format!("repo path is not UTF-8: {}", dir_path.display()));
             continue;
         };
         let readme_path = format!("{}/README.md", repo_dir);
-        if write_file_atomic(&readme_path, readme_md).is_ok() {
-            updated_any = true;
-            if do_commit && dir_path.join(".git").exists() {
-                let _ = Command::new("git")
-                    .args(["-C", repo_dir, "add", "README.md"])
-                    .status();
-                let commit_msg = pulse.dad_joke_commit.commit_subject.clone();
-                let _ = Command::new("git")
-                    .args(["-C", repo_dir, "commit", "-m", &commit_msg])
-                    .status();
-                if let Ok(out) = Command::new("git")
-                    .args(["-C", repo_dir, "rev-parse", "--short", "HEAD"])
-                    .output()
-                {
-                    if out.status.success() {
-                        let new_sha = String::from_utf8_lossy(&out.stdout).trim().to_string();
-                        if !new_sha.is_empty() {
-                            pulse.dad_joke_commit.commit_sha =
-                                sanitize_zero_float_text_with_limit(&new_sha, "75d42ac", 40);
-                        }
-                    }
+        if let Err(e) = write_file_atomic(&readme_path, readme_md) {
+            report.errors.push(e);
+            continue;
+        }
+        report.written = true;
+
+        if !do_commit || !dir_path.join(".git").exists() {
+            continue;
+        }
+        if let Err(e) = run_git(repo_dir, &["add", "README.md"]) {
+            report.errors.push(e);
+            continue;
+        }
+        // `git diff --cached --quiet` exits 0 when nothing is staged: not an error, just nothing to commit.
+        let nothing_staged = Command::new("git")
+            .args(["-C", repo_dir, "diff", "--cached", "--quiet", "--", "README.md"])
+            .status()
+            .map(|st| st.success())
+            .unwrap_or(false);
+        if nothing_staged {
+            continue;
+        }
+        let commit_msg = pulse.dad_joke_commit.commit_subject.clone();
+        if let Err(e) = run_git(repo_dir, &["commit", "-m", &commit_msg, "--", "README.md"]) {
+            report.errors.push(e);
+            continue;
+        }
+        report.committed = true;
+        match run_git(repo_dir, &["rev-parse", "--short", "HEAD"]) {
+            Ok(out) => {
+                let new_sha = String::from_utf8_lossy(&out.stdout).trim().to_string();
+                if !new_sha.is_empty() {
+                    pulse.dad_joke_commit.commit_sha =
+                        sanitize_zero_float_text_with_limit(&new_sha, "75d42ac", 40);
                 }
             }
+            Err(e) => report.errors.push(e),
         }
     }
-    updated_any
+    report
+}
+
+/// The Zero-Float Law gate. Returns an error line if any output has a decimal literal.
+fn zero_float_gate(pulse_json: &str, index_html: &str, readme_md: &str) -> Result<(), String> {
+    let counts = [
+        count_floating_point_literals(pulse_json),
+        count_floating_point_literals(index_html),
+        count_floating_point_literals(readme_md),
+        count_strict_digit_dot_digit(pulse_json),
+        count_strict_digit_dot_digit(index_html),
+        count_strict_digit_dot_digit(readme_md),
+    ];
+    if counts.iter().all(|&c| c == 0) {
+        return Ok(());
+    }
+    Err(format!(
+        "FATAL ZERO-FLOAT LAW VIOLATION: json_floats={} html_floats={} md_floats={} strict_json={} strict_html={} strict_md={}",
+        counts[0], counts[1], counts[2], counts[3], counts[4], counts[5]
+    ))
 }
 
 fn has_local_ollama() -> bool {
@@ -157,33 +228,31 @@ fn main() {
         "render-json" | "render-html" | "render-readme" | "verify"
     );
 
-    let readme_updated = if is_publish && !no_commit {
+    // Gate every output BEFORE anything is written or committed, so a violating
+    // README can never land in git history.
+    if let Err(msg) = zero_float_gate(
+        &render_live_pulse_json(&pulse),
+        &render_flagship_index_html(&pulse),
+        &readme_md,
+    ) {
+        eprintln!("{}", msg);
+        std::process::exit(1);
+    }
+
+    let readme = if is_publish && !no_commit {
         update_and_commit_readme(&readme_md, &mut pulse, true)
     } else {
-        false
+        ReadmeReport::default()
     };
+    for err in &readme.errors {
+        eprintln!("README UPDATE ERROR: {}", err);
+    }
 
+    // Re-render with the new commit SHA (if any) and re-check before publishing to the site.
     let pulse_json = render_live_pulse_json(&pulse);
     let index_html = render_flagship_index_html(&pulse);
-
-    let json_floats = count_floating_point_literals(&pulse_json);
-    let html_floats = count_floating_point_literals(&index_html);
-    let md_floats = count_floating_point_literals(&readme_md);
-    let strict_json_dots = count_strict_digit_dot_digit(&pulse_json);
-    let strict_html_dots = count_strict_digit_dot_digit(&index_html);
-    let strict_md_dots = count_strict_digit_dot_digit(&readme_md);
-
-    if json_floats != 0
-        || html_floats != 0
-        || md_floats != 0
-        || strict_json_dots != 0
-        || strict_html_dots != 0
-        || strict_md_dots != 0
-    {
-        eprintln!(
-            "FATAL ZERO-FLOAT LAW VIOLATION: json_floats={} html_floats={} md_floats={} strict_json={} strict_html={} strict_md={}",
-            json_floats, html_floats, md_floats, strict_json_dots, strict_html_dots, strict_md_dots
-        );
+    if let Err(msg) = zero_float_gate(&pulse_json, &index_html, &readme_md) {
+        eprintln!("{}", msg);
         std::process::exit(1);
     }
 
@@ -237,16 +306,25 @@ fn main() {
         true
     };
 
+    let ok = (local_site_written || remote_pushed) && readme.errors.is_empty();
     println!(
-        "{{\"ok\":true,\"sovereign_law\":\"strict-8b-is-no-float\",\"float_count\":0,\"strict_digit_dot_digit\":0,\"pulse_seq\":{},\"generated_iso_utc\":\"{}\",\"commit_sha\":\"{}\",\"local_site_written\":{},\"remote_edge_pushed\":{},\"readme_updated\":{},\"json_bytes\":{},\"html_bytes\":{},\"readme_bytes\":{}}}",
+        "{{\"ok\":{},\"sovereign_law\":\"strict-8b-is-no-float\",\"float_count\":0,\"strict_digit_dot_digit\":0,\"pulse_seq\":{},\"generated_iso_utc\":\"{}\",\"commit_sha\":\"{}\",\"all_sources_live\":{},\"local_site_written\":{},\"remote_edge_pushed\":{},\"readme_written\":{},\"readme_committed\":{},\"readme_errors\":{},\"json_bytes\":{},\"html_bytes\":{},\"readme_bytes\":{}}}",
+        ok,
         pulse.pulse_seq,
         pulse.generated_iso_utc,
         pulse.dad_joke_commit.commit_sha,
+        pulse.all_sources_live(),
         local_site_written,
         remote_pushed,
-        readme_updated,
+        readme.written,
+        readme.committed,
+        readme.errors.len(),
         pulse_json.len(),
         index_html.len(),
         readme_md.len()
     );
+    if !ok {
+        // Non-zero exit so `systemctl status` / `--failed` shows the problem instead of hiding it.
+        std::process::exit(2);
+    }
 }

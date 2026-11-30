@@ -97,14 +97,14 @@ fn test_iso_utc_and_rational_boundaries() {
     assert_eq!(Rational::new(4, -8), Rational { p: -1, q: 2 });
 }
 
-#[test]
-fn test_flagship_multitheme_cheet_geometry_and_constellation_invariants() {
-    let dispatch = CompanyPulseDispatch {
+fn sample_dispatch() -> CompanyPulseDispatch {
+    CompanyPulseDispatch {
         pulse_seq: 108,
         generated_epoch_secs: 1_795_200_000,
         generated_iso_utc: format_epoch_iso_utc(1_795_200_000),
         publisher_agent: "alexiai-8b-publisher".to_string(),
         origin_node: "A6000 (49·13·101·247) -> 8b·is (5·78·220·57)".to_string(),
+        alexiai_source: DataSource::Live,
         alexiai_reflection: "All systems humming with exact p/q math".to_string(),
         alexiai_model: "cheet-deepseek-v2:16b".to_string(),
         alexiai_eval_tokens: 32,
@@ -119,6 +119,7 @@ fn test_flagship_multitheme_cheet_geometry_and_constellation_invariants() {
             total_repos: TOTAL_8B_REPOS,
         },
         g8t: G8tObservatorySnapshot {
+            source: DataSource::Live,
             sovereignty_mode: "AYE_ONLY_WRITE".to_string(),
             total_capsules: 20,
             equivalence_classes: 16,
@@ -146,6 +147,7 @@ fn test_flagship_multitheme_cheet_geometry_and_constellation_invariants() {
             },
         },
         fleet: FleetTelemetrySnapshot {
+            source: DataSource::Live,
             node_ip_display: "49·13·101·247".to_string(),
             hetzner_id: "#2936091".to_string(),
             gpu_name: "NVIDIA RTX 6000 Ada Generation".to_string(),
@@ -173,6 +175,7 @@ fn test_flagship_multitheme_cheet_geometry_and_constellation_invariants() {
             diary_pulses: 2,
         },
         hottub: HotTubSnapshot {
+            source: DataSource::Live,
             active_soakers_count: 7,
             cedar_38c_count: 3,
             onsen_42c_count: 4,
@@ -182,7 +185,12 @@ fn test_flagship_multitheme_cheet_geometry_and_constellation_invariants() {
             featured_soaker_thought: "Soaking cleanly at 432Hz".to_string(),
             latest_wave_topic: "zero-float-rust".to_string(),
         },
-    };
+    }
+}
+
+#[test]
+fn test_flagship_multitheme_cheet_geometry_and_constellation_invariants() {
+    let dispatch = sample_dispatch();
 
     let html = render_flagship_index_html(&dispatch);
     assert_eq!(count_floating_point_literals(&html), 0);
@@ -252,5 +260,72 @@ fn test_flagship_multitheme_cheet_geometry_and_constellation_invariants() {
         "$5/month",
     ] {
         assert!(html.contains(required), "missing required showcase item: {}", required);
+    }
+}
+
+#[test]
+fn test_data_source_requires_payload_with_key() {
+    assert_eq!(DataSource::from_response(None, "vram_used_mib"), DataSource::Fallback);
+    assert_eq!(DataSource::from_response(Some(""), "vram_used_mib"), DataSource::Fallback);
+    assert_eq!(
+        DataSource::from_response(Some("<html>502 Bad Gateway</html>"), "vram_used_mib"),
+        DataSource::Fallback
+    );
+    // Key must appear as a JSON key, not merely as a substring.
+    assert_eq!(
+        DataSource::from_response(Some("{\"note\":\"vram_used_mib missing\"}"), "vram_used_mib"),
+        DataSource::Fallback
+    );
+    assert_eq!(
+        DataSource::from_response(Some("{\"vram_used_mib\":27174}"), "vram_used_mib"),
+        DataSource::Live
+    );
+}
+
+#[test]
+fn test_all_live_pulse_has_no_fallback_markers() {
+    let p = sample_dispatch();
+    assert!(p.all_sources_live());
+
+    let json = render_live_pulse_json(&p);
+    assert!(json.contains("\"all_sources_live\":true"));
+    assert!(!json.contains("\"data_source\":\"fallback\""));
+    assert_eq!(json.matches("\"data_source\":\"live\"").count(), 4);
+
+    let md = render_readme_markdown(&p);
+    assert!(!md.contains("fallback placeholders"));
+    assert!(!md.contains("FALLBACK"));
+}
+
+#[test]
+fn test_fallback_sections_are_labelled_in_every_output() {
+    let mut p = sample_dispatch();
+    p.fleet.source = DataSource::Fallback;
+    p.hottub.source = DataSource::Fallback;
+    assert!(!p.all_sources_live());
+
+    let json = render_live_pulse_json(&p);
+    assert!(json.contains("\"all_sources_live\":false"));
+    assert!(json.contains("\"sovereign_fleet\":{\"data_source\":\"fallback\""));
+    assert!(json.contains("\"aye_hottub\":{\"data_source\":\"fallback\""));
+    assert!(json.contains("\"borg_capsule\":{\"data_source\":\"live\""));
+    assert!(json.contains("\"alexiai\":{\"data_source\":\"live\""));
+
+    let md = render_readme_markdown(&p);
+    assert!(md.contains("fallback placeholders"));
+    assert!(md.contains("Sovereign Fleet (`https://cheet.is/a6000`)** `[FALLBACK · SOURCE UNREACHABLE]`"));
+    assert!(md.contains("Hot Tub Commons (`https://g8t.is/g8t/hottub`)** `[FALLBACK · SOURCE UNREACHABLE]`"));
+    assert!(md.contains("[`https://g8t.is`](https://g8t.is)** `[LIVE]`"));
+
+    let html = render_flagship_index_html(&p);
+    assert!(html.contains(r#"class="badge badge-amber" id="src-fleet""#));
+    assert!(html.contains(r#"class="badge badge-amber" id="src-hottub""#));
+    assert!(html.contains(r#"class="badge badge-emerald" id="src-g8t""#));
+    assert!(html.contains(r#"class="badge badge-emerald" id="src-alexiai""#));
+
+    // Labels must not break the Zero-Float Law.
+    for out in [&json, &md, &html] {
+        assert_eq!(count_floating_point_literals(out), 0);
+        assert_eq!(count_strict_digit_dot_digit(out), 0);
     }
 }

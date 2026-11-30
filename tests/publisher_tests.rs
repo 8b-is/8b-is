@@ -329,3 +329,22 @@ fn test_fallback_sections_are_labelled_in_every_output() {
         assert_eq!(count_strict_digit_dot_digit(out), 0);
     }
 }
+
+#[test]
+fn test_main_readme_has_static_pulse_block_only() {
+    let p = sample_dispatch();
+    let full = render_readme_markdown(&p);
+    let main = render_main_readme_markdown(&p);
+
+    assert!(main.contains(MAIN_README_PULSE_BLOCK));
+    assert_eq!(main.matches("ALEXIAI-LIVE-PULSE:START").count(), 1);
+    assert_eq!(main.matches("ALEXIAI-LIVE-PULSE:END").count(), 1);
+    // Nothing pulse-specific may leak into main's README, so it doesn't change per pulse.
+    assert!(!main.contains(&format!("#{}", p.pulse_seq)));
+    assert!(!main.contains(&p.generated_iso_utc));
+    // Everything outside the block is identical to the full README.
+    let tail = |s: &str| s[s.find("ALEXIAI-LIVE-PULSE:END").unwrap()..].to_string();
+    assert_eq!(tail(&main), tail(&full));
+    assert_eq!(count_floating_point_literals(&main), 0);
+    assert_eq!(count_strict_digit_dot_digit(&main), 0);
+}

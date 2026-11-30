@@ -1,6 +1,8 @@
 #![forbid(unsafe_code)]
 //! `alexiai-8b-publisher` — Autonomous Zero-Float Publisher for `https://8b.is`
-//! (`5.78.220.57:/var/www/8b-is/public/{index.html,live-pulse.json}`) and `/home/hue/8b-is/8b-is/README.md`.
+//! (`5.78.220.57:/var/www/8b-is/public/{index.html,live-pulse.json}`) and the `pulse` branch of
+//! `8b-is/8b-is` (one commit per pulse: `README.md` + `live-pulse.json`, written with git plumbing
+//! so the checked-out branch, index and working tree are never touched).
 
 use alexiai_8b_publisher::*;
 use std::env;
@@ -84,47 +86,111 @@ fn unique_repo_dirs() -> Vec<PathBuf> {
     seen
 }
 
-/// What happened to `README.md` in each repo clone during a publish.
+/// Branch that receives one commit per pulse. Override with `PULSE_BRANCH`.
+const DEFAULT_PULSE_BRANCH: &str = "pulse";
+
+/// What happened to the pulse ledger branch in each repo clone during a publish.
 #[derive(Default)]
-struct ReadmeReport {
-    /// At least one clone's `README.md` was written to disk.
-    written: bool,
-    /// At least one clone got a new commit.
+struct PulseLedgerReport {
+    /// At least one clone's pulse branch got a new commit.
     committed: bool,
     /// Every failure, one line each. Non-empty means something went wrong.
     errors: Vec<String>,
 }
 
-/// Run `git -C <repo_dir> <args>` and turn any failure into a readable error line.
-fn run_git(repo_dir: &str, args: &[&str]) -> Result<std::process::Output, String> {
-    let out = Command::new("git")
+/// Run `git -C <repo_dir> <args>`, optionally feeding `stdin`, and turn any failure
+/// into a readable error line. Returns trimmed stdout on success.
+fn run_git(repo_dir: &str, args: &[&str], stdin: Option<&[u8]>) -> Result<String, String> {
+    use std::io::Write;
+    use std::process::Stdio;
+    let describe = || format!("git {} in {}", args.join(" "), repo_dir);
+    let mut child = Command::new("git")
         .arg("-C")
         .arg(repo_dir)
         .args(args)
-        .output()
-        .map_err(|e| format!("git {} in {}: could not run git: {}", args.join(" "), repo_dir, e))?;
+        .stdin(if stdin.is_some() { Stdio::piped() } else { Stdio::null() })
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("{}: could not run git: {}", describe(), e))?;
+    if let (Some(data), Some(mut pipe)) = (stdin, child.stdin.take()) {
+        pipe.write_all(data)
+            .map_err(|e| format!("{}: writing stdin: {}", describe(), e))?;
+    }
+    let out = child
+        .wait_with_output()
+        .map_err(|e| format!("{}: {}", describe(), e))?;
     if out.status.success() {
-        Ok(out)
+        Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
     } else {
         let stderr = String::from_utf8_lossy(&out.stderr);
         let stdout = String::from_utf8_lossy(&out.stdout);
         let detail = if stderr.trim().is_empty() { stdout } else { stderr };
-        Err(format!(
-            "git {} in {} failed ({}): {}",
-            args.join(" "),
-            repo_dir,
-            out.status,
-            detail.trim()
-        ))
+        Err(format!("{} failed ({}): {}", describe(), out.status, detail.trim()))
     }
 }
 
-fn update_and_commit_readme(
+/// Commit `files` as the complete tree of `refs/heads/<branch>`, parented on its current tip.
+///
+/// Uses plumbing only (`hash-object`, `mktree`, `commit-tree`, `update-ref`), so the working
+/// tree, the index, `HEAD` and the checked-out branch are never touched: pulses cannot sweep in
+/// anyone's staged work and never add commits to `main`. Returns `Ok(None)` when the tree is
+/// unchanged. The ref update is compare-and-swap, so a concurrent writer causes an error, not
+/// a lost commit.
+fn commit_files_to_branch(
+    repo_dir: &str,
+    branch: &str,
+    files: &[(&str, &str)],
+    message: &str,
+) -> Result<Option<String>, String> {
+    let mut tree_spec = String::new();
+    for (name, content) in files {
+        let blob = run_git(repo_dir, &["hash-object", "-w", "--stdin"], Some(content.as_bytes()))?;
+        tree_spec.push_str(&format!("100644 blob {}\t{}\n", blob, name));
+    }
+    let tree = run_git(repo_dir, &["mktree"], Some(tree_spec.as_bytes()))?;
+
+    let full_ref = format!("refs/heads/{}", branch);
+    let parent = run_git(
+        repo_dir,
+        &["rev-parse", "--verify", "--quiet", &format!("{}^{{commit}}", full_ref)],
+        None,
+    )
+    .ok()
+    .filter(|sha| !sha.is_empty());
+
+    if let Some(parent_sha) = &parent {
+        let parent_tree = run_git(repo_dir, &["rev-parse", &format!("{}^{{tree}}", parent_sha)], None)?;
+        if parent_tree == tree {
+            return Ok(None);
+        }
+    }
+
+    let mut commit_args = vec!["commit-tree", tree.as_str()];
+    if let Some(parent_sha) = &parent {
+        commit_args.extend(["-p", parent_sha.as_str()]);
+    }
+    commit_args.extend(["-m", message]);
+    let commit = run_git(repo_dir, &commit_args, None)?;
+
+    // Empty old value = "must not exist yet"; otherwise the tip we built on.
+    let expected_old = parent.as_deref().unwrap_or("");
+    run_git(
+        repo_dir,
+        &["update-ref", "-m", "alexiai-8b-publisher pulse", &full_ref, &commit, expected_old],
+        None,
+    )?;
+    Ok(Some(commit))
+}
+
+/// Record this pulse (full README + live-pulse.json) on the pulse branch of each repo clone.
+fn commit_pulse_to_ledger(
     readme_md: &str,
+    pulse_json: &str,
     pulse: &mut CompanyPulseDispatch,
-    do_commit: bool,
-) -> ReadmeReport {
-    let mut report = ReadmeReport::default();
+) -> PulseLedgerReport {
+    let branch = env::var("PULSE_BRANCH").unwrap_or_else(|_| DEFAULT_PULSE_BRANCH.to_string());
+    let mut report = PulseLedgerReport::default();
     for dir_path in unique_repo_dirs() {
         let Some(repo_dir) = dir_path.to_str() else {
             report
@@ -132,43 +198,22 @@ fn update_and_commit_readme(
                 .push(format!("repo path is not UTF-8: {}", dir_path.display()));
             continue;
         };
-        let readme_path = format!("{}/README.md", repo_dir);
-        if let Err(e) = write_file_atomic(&readme_path, readme_md) {
-            report.errors.push(e);
+        if !dir_path.join(".git").exists() {
             continue;
         }
-        report.written = true;
-
-        if !do_commit || !dir_path.join(".git").exists() {
-            continue;
-        }
-        if let Err(e) = run_git(repo_dir, &["add", "README.md"]) {
-            report.errors.push(e);
-            continue;
-        }
-        // `git diff --cached --quiet` exits 0 when nothing is staged: not an error, just nothing to commit.
-        let nothing_staged = Command::new("git")
-            .args(["-C", repo_dir, "diff", "--cached", "--quiet", "--", "README.md"])
-            .status()
-            .map(|st| st.success())
-            .unwrap_or(false);
-        if nothing_staged {
-            continue;
-        }
-        let commit_msg = pulse.dad_joke_commit.commit_subject.clone();
-        if let Err(e) = run_git(repo_dir, &["commit", "-m", &commit_msg, "--", "README.md"]) {
-            report.errors.push(e);
-            continue;
-        }
-        report.committed = true;
-        match run_git(repo_dir, &["rev-parse", "--short", "HEAD"]) {
-            Ok(out) => {
-                let new_sha = String::from_utf8_lossy(&out.stdout).trim().to_string();
-                if !new_sha.is_empty() {
-                    pulse.dad_joke_commit.commit_sha =
-                        sanitize_zero_float_text_with_limit(&new_sha, "75d42ac", 40);
-                }
+        let message = pulse.dad_joke_commit.commit_subject.clone();
+        match commit_files_to_branch(
+            repo_dir,
+            &branch,
+            &[("README.md", readme_md), ("live-pulse.json", pulse_json)],
+            &message,
+        ) {
+            Ok(Some(sha)) => {
+                report.committed = true;
+                pulse.dad_joke_commit.commit_sha =
+                    sanitize_zero_float_text_with_limit(&sha[..sha.len().min(8)], "75d42ac", 40);
             }
+            Ok(None) => {}
             Err(e) => report.errors.push(e),
         }
     }
@@ -225,7 +270,7 @@ fn main() {
 
     let is_publish = !matches!(
         subcmd,
-        "render-json" | "render-html" | "render-readme" | "verify"
+        "render-json" | "render-html" | "render-readme" | "render-main-readme" | "verify"
     );
 
     // Gate every output BEFORE anything is written or committed, so a violating
@@ -239,13 +284,14 @@ fn main() {
         std::process::exit(1);
     }
 
-    let readme = if is_publish && !no_commit {
-        update_and_commit_readme(&readme_md, &mut pulse, true)
+    // Each pulse is recorded on the pulse branch, never on the checked-out branch.
+    let ledger = if is_publish && !no_commit {
+        commit_pulse_to_ledger(&readme_md, &render_live_pulse_json(&pulse), &mut pulse)
     } else {
-        ReadmeReport::default()
+        PulseLedgerReport::default()
     };
-    for err in &readme.errors {
-        eprintln!("README UPDATE ERROR: {}", err);
+    for err in &ledger.errors {
+        eprintln!("PULSE LEDGER ERROR: {}", err);
     }
 
     // Re-render with the new commit SHA (if any) and re-check before publishing to the site.
@@ -263,6 +309,10 @@ fn main() {
         }
         "render-html" => {
             print!("{}", index_html);
+            return;
+        }
+        "render-main-readme" => {
+            print!("{}", render_main_readme_markdown(&pulse));
             return;
         }
         "render-readme" => {
@@ -306,9 +356,9 @@ fn main() {
         true
     };
 
-    let ok = (local_site_written || remote_pushed) && readme.errors.is_empty();
+    let ok = (local_site_written || remote_pushed) && ledger.errors.is_empty();
     println!(
-        "{{\"ok\":{},\"sovereign_law\":\"strict-8b-is-no-float\",\"float_count\":0,\"strict_digit_dot_digit\":0,\"pulse_seq\":{},\"generated_iso_utc\":\"{}\",\"commit_sha\":\"{}\",\"all_sources_live\":{},\"local_site_written\":{},\"remote_edge_pushed\":{},\"readme_written\":{},\"readme_committed\":{},\"readme_errors\":{},\"json_bytes\":{},\"html_bytes\":{},\"readme_bytes\":{}}}",
+        "{{\"ok\":{},\"sovereign_law\":\"strict-8b-is-no-float\",\"float_count\":0,\"strict_digit_dot_digit\":0,\"pulse_seq\":{},\"generated_iso_utc\":\"{}\",\"commit_sha\":\"{}\",\"all_sources_live\":{},\"local_site_written\":{},\"remote_edge_pushed\":{},\"pulse_committed\":{},\"pulse_errors\":{},\"json_bytes\":{},\"html_bytes\":{},\"readme_bytes\":{}}}",
         ok,
         pulse.pulse_seq,
         pulse.generated_iso_utc,
@@ -316,9 +366,8 @@ fn main() {
         pulse.all_sources_live(),
         local_site_written,
         remote_pushed,
-        readme.written,
-        readme.committed,
-        readme.errors.len(),
+        ledger.committed,
+        ledger.errors.len(),
         pulse_json.len(),
         index_html.len(),
         readme_md.len()
@@ -326,5 +375,79 @@ fn main() {
     if !ok {
         // Non-zero exit so `systemctl status` / `--failed` shows the problem instead of hiding it.
         std::process::exit(2);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn git(dir: &str, args: &[&str]) -> String {
+        run_git(dir, args, None).unwrap_or_else(|e| panic!("{}", e))
+    }
+
+    /// A throwaway repo on `main` with one commit and one staged-but-uncommitted file.
+    fn scratch_repo(tag: &str) -> PathBuf {
+        let dir = env::temp_dir().join(format!("alexiai-ledger-{}-{}", tag, std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let d = dir.to_str().unwrap();
+        git(d, &["init", "-q", "-b", "main"]);
+        git(d, &["config", "user.name", "ledger-test"]);
+        git(d, &["config", "user.email", "ledger-test@localhost"]);
+        git(d, &["config", "commit.gpgsign", "false"]);
+        fs::write(dir.join("README.md"), "main readme\n").unwrap();
+        git(d, &["add", "README.md"]);
+        git(d, &["commit", "-q", "-m", "init"]);
+        fs::write(dir.join("wip.txt"), "someone's staged work\n").unwrap();
+        git(d, &["add", "wip.txt"]);
+        dir
+    }
+
+    #[test]
+    fn pulse_ledger_commits_only_to_pulse_branch() {
+        let dir = scratch_repo("branch");
+        let d = dir.to_str().unwrap();
+        let head_before = git(d, &["rev-parse", "HEAD"]);
+        let status_before = git(d, &["status", "--porcelain"]);
+
+        // First pulse creates the branch as an orphan root commit.
+        let c1 = commit_files_to_branch(d, "pulse", &[("README.md", "pulse 1\n"), ("live-pulse.json", "{}\n")], "pulse #1")
+            .unwrap()
+            .expect("first pulse commits");
+        assert_eq!(git(d, &["rev-list", "--count", "pulse"]), "1");
+
+        // Second pulse is parented on the first.
+        let c2 = commit_files_to_branch(d, "pulse", &[("README.md", "pulse 2\n"), ("live-pulse.json", "{}\n")], "pulse #2")
+            .unwrap()
+            .expect("second pulse commits");
+        assert_eq!(git(d, &["rev-parse", &format!("{}^", c2)]), c1);
+        assert_eq!(git(d, &["show", "pulse:README.md"]), "pulse 2");
+
+        // Unchanged content: no empty commit.
+        let same = commit_files_to_branch(d, "pulse", &[("README.md", "pulse 2\n"), ("live-pulse.json", "{}\n")], "pulse #3").unwrap();
+        assert_eq!(same, None);
+        assert_eq!(git(d, &["rev-parse", "pulse"]), c2);
+
+        // main, HEAD, the index and the working tree are untouched.
+        assert_eq!(git(d, &["rev-parse", "HEAD"]), head_before);
+        assert_eq!(git(d, &["rev-list", "--count", "main"]), "1");
+        assert_eq!(git(d, &["symbolic-ref", "--short", "HEAD"]), "main");
+        assert_eq!(git(d, &["status", "--porcelain"]), status_before);
+        assert_eq!(fs::read_to_string(dir.join("README.md")).unwrap(), "main readme\n");
+        // The pulse branch holds exactly the two pulse files, never the staged wip.
+        assert_eq!(git(d, &["ls-tree", "--name-only", "pulse"]), "README.md\nlive-pulse.json");
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn pulse_ledger_reports_git_errors() {
+        let dir = env::temp_dir().join(format!("alexiai-ledger-norepo-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let err = commit_files_to_branch(dir.to_str().unwrap(), "pulse", &[("README.md", "x")], "m")
+            .expect_err("not a git repo must be an error, not silence");
+        assert!(err.contains("failed"), "{}", err);
+        let _ = fs::remove_dir_all(&dir);
     }
 }

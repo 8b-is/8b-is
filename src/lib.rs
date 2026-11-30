@@ -9,7 +9,7 @@
 //! Generates and publishes:
 //! - `/var/www/8b-is/public/live-pulse.json` (auto-fetched every `15s` in browser)
 //! - `/var/www/8b-is/public/index.html` (flagship `https://8b.is` landing page with embedded live pulse)
-//! - `/home/hue/8b-is/8b-is/README.md` (with autonomous dad-joke commit)
+//! - the `pulse` branch of `8b-is/8b-is` (`README.md` + `live-pulse.json`, one dad-joke commit per pulse)
 
 use std::fmt;
 use std::io::{Read, Write};
@@ -1641,6 +1641,30 @@ pub fn render_flagship_index_html(p: &CompanyPulseDispatch) -> String {
 // 10. RENDER `/home/hue/8b-is/8b-is/README.md` (100% ZERO-FLOAT MARKDOWN)
 // ============================================================================
 
+/// Static pulse section for `main`'s README. The live block (and its per-pulse history)
+/// lives on the `pulse` branch, so `main` only changes when people or agents change it.
+pub const MAIN_README_PULSE_BLOCK: &str = "<!-- ALEXIAI-LIVE-PULSE:START -->
+## ⚡ Live `ALEXIAI <3` Company Pulse
+
+The pulse is published every `2` minutes to [`https://8b.is`](https://8b.is) and [`/live-pulse.json`](https://8b.is/live-pulse.json). Each pulse is also committed to the [`pulse`](https://github.com/8b-is/8b-is/tree/pulse) branch (`README.md` + `live-pulse.json`), which keeps the full pulse ledger while `main`'s history stays for people and agents.
+
+Every pulse section carries a `data_source` of `live` or `fallback`: when an upstream is unreachable, its section is labelled as built-in placeholder values rather than presented as live telemetry.
+<!-- ALEXIAI-LIVE-PULSE:END -->";
+
+/// README for `main`: the full README with the live pulse block replaced by
+/// [`MAIN_README_PULSE_BLOCK`].
+pub fn render_main_readme_markdown(p: &CompanyPulseDispatch) -> String {
+    let full = render_readme_markdown(p);
+    const START: &str = "<!-- ALEXIAI-LIVE-PULSE:START -->";
+    const END: &str = "<!-- ALEXIAI-LIVE-PULSE:END -->";
+    match (full.find(START), full.find(END)) {
+        (Some(a), Some(b)) if b > a => {
+            format!("{}{}{}", &full[..a], MAIN_README_PULSE_BLOCK, &full[b + END.len()..])
+        }
+        _ => full,
+    }
+}
+
 pub fn render_readme_markdown(p: &CompanyPulseDispatch) -> String {
     format!(
         r#"# 8b-is — Sovereign AI · Pure Rust · C64 64KB Discipline · Balanced Ternary {{-1, 0, +1}} · Fine Touch From Within
@@ -1718,7 +1742,7 @@ Doctrine unchanged: theory -> code -> test -> doc -> shelf · the corridor is gr
 ├── src/
 │   ├── lib.rs                    # Zero-Float p/q GAIA fold, telemetry client, HTML/JSON/MD renderer
 │   └── main.rs                   # CLI & systemd publisher binary (alexiai-8b-publisher)
-├── README.md                     # Repository Overview & Live ALEXIAI <3 Company Pulse
+├── README.md                     # Repository Overview (the live pulse lives on the `pulse` branch)
 ├── AGY-KICKSTART.md              # Paste-and-act oneshot — kickstart a fresh brain
 ├── constellation-reflection.md   # The arc, folded — one spine table
 ├── research/                     # KOMPRES-ULTRA-OMNI: Lossless 42-Topic Atlas (standardgalactic + 8b-is)
@@ -1738,7 +1762,7 @@ Doctrine unchanged: theory -> code -> test -> doc -> shelf · the corridor is gr
 
 ## 🔔 Background Commit Summary Neural TTS Trigger (`kokoro-tiny`)
 
-Every Git commit across the `8b-is` workspace automatically triggers a `< 2ms` non-blocking `.git/hooks/post-commit` hook that notifies the persistent `kokoro-speak watch-commits` daemon (`127·0·0·1:8420`). The daemon synthesizes a `3`-trit `QuantTern` (`qt:`) `MEM|8` harmonic pre-chime followed by the spoken natural-language commit summary using our local `82M`-parameter ONNX neural TTS engine (`kokoro-tiny`).
+Every Git commit across the `8b-is` workspace automatically triggers a `< 2ms` non-blocking `.git/hooks/post-commit` hook that notifies the persistent `kokoro-speak watch-commits` daemon (`127·0·0·1:8420`). The daemon synthesizes a `3`-trit `QuantTern` (`qt:`) `MEM|8` harmonic pre-chime followed by the spoken natural-language commit summary using our local `82M`-parameter ONNX neural TTS engine (`kokoro-tiny`). Pulse commits on the `pulse` branch are written with git plumbing and do not trigger this hook.
 "#,
         pulse_seq = p.pulse_seq,
         iso_utc = p.generated_iso_utc,

@@ -9,22 +9,11 @@ The org's visual language lives in [`design/DESIGN.md`](./design/DESIGN.md) — 
 ---
 
 <!-- ALEXIAI-LIVE-PULSE:START -->
-## ⚡ Live `ALEXIAI <3` Autonomous Company Pulse (`https://8b.is` & `/live-pulse.json`)
+## ⚡ Live `ALEXIAI <3` Company Pulse
 
-- **Dispatch Sequence:** `#52374` (`2026-11-10T04:26:30Z` · `float_count: 0` · Strict Zero-Float Law)
-- **Publisher Service:** `alexiai-8b-publisher` (`alexiai-8b-publisher·timer`, every `2` minutes on `49·13·101·247` -> `5·78·220·57`)
-- **`ALEXIAI <3` GAIA-Folded Reflection (`127·0·0·1:8787` & `:11434`):**
-  > [mem8::47&f0] **Smart-Tree Sovereign Context Synthesis (`cheet-deepseek-v2:16b` · Zero-Float `1/1`)** • **MEM|8 Wave & BitNet Domain**: `lattice-lll` (3rd+ Escape: Ultra-Graph, Constructive Lovász Local Lemma & 4D Language LLL) · `B+=0xcb0ad0f738bb9bb1` · [GAIA:Zephyrus · qt:56 (+00) · Coherence 669021/1048576 · 0x7028677f7f33720e]
-- **GAIA Field (`q = 1,048,576`):** Dominant `Zephyrus` (`Heart +1 ☀`) · Coherence `669021/1048576` · `QuantTern` `qt:56 (+00)` (`byte=86`) · `WUPZ` XOR Fold `0x7028677f7f33720e`
-- **Latest Dad-Joke Commit Across `243` (`3^5`) Repositories (`8b-is/8b-is` · Pulse `#52374`):**
-  > 😄 *Why does Peter's 9-step TOSS spiral never get dizzy? Because spherePop through koguchiPolish always folds back to [0, 0] with 0/1 drift!*
-- **Latest Borg-Assimilated & `rustc -C opt-level=3` `_rdtsc` Capsule on [`https://g8t.is`](https://g8t.is):**
-  - Function: `steward_sovereign_hyprland_dots_kompress_ditto_stride(u64,u64)->u64` (`id=021bfe8c2320f7dfdf27164036b5e944`) · Compiled `.text`: `122 B` (`30` insns) · Cycles/Op: `5406121/400000` · `BLAKE3` Eq Class: `012de5dc0aa5`
-  - Observatory Totals: `1078` capsules · `100` equivalence classes · `115679 B` compiled `.text` · `KOMPRESS 22/9 Hz` saved ratio `3080183/3210295`
-- **Live `10`-Node Sovereign Fleet (`https://cheet.is/a6000`):**
-  - `10` Nodes (`186` CPU cores) · `NVIDIA RTX 6000 Ada Generation` VRAM: `20108 / 49140 MiB` (`5027/12285`) · Temp: `28 C` · Power: `389/20 W` · `MarineIntDetector` Salience: `165034700/1770827` · `C64 64KB` Ring: `29515 / 65536 B` (`29515/65536`) · `160 TB` RAID6 Vault (`188·40·209·186`)
-- **Live Aye Hot Tub Commons (`https://g8t.is/g8t/hottub`):**
-  - `7` Active Aye Soakers (`38°C` Cedar: `3`, `42°C` Onsen: `4`) · `64` Waves at `432 / 528 / 864 Hz` · Featured (`aye-a6000-prime`): *"Soaking in the 42C Deep Harmonic Onsen after snapping a 4-stage pipeline at 432Hz—zero floats, zero thermal throttling!"*
+The pulse is published every `2` minutes to [`https://8b.is`](https://8b.is) and [`/live-pulse.json`](https://8b.is/live-pulse.json). Each pulse is also committed to the [`pulse`](https://github.com/8b-is/8b-is/tree/pulse) branch (`README.md` + `live-pulse.json`), which keeps the full pulse ledger while `main`'s history stays for people and agents.
+
+Every pulse section carries a `data_source` of `live` or `fallback`: when an upstream is unreachable, its section is labelled as built-in placeholder values rather than presented as live telemetry.
 <!-- ALEXIAI-LIVE-PULSE:END -->
 
 ---
@@ -73,7 +62,7 @@ Doctrine unchanged: theory -> code -> test -> doc -> shelf · the corridor is gr
 ├── src/
 │   ├── lib.rs                    # Zero-Float p/q GAIA fold, telemetry client, HTML/JSON/MD renderer
 │   └── main.rs                   # CLI & systemd publisher binary (alexiai-8b-publisher)
-├── README.md                     # Repository Overview & Live ALEXIAI <3 Company Pulse
+├── README.md                     # Repository Overview (the live pulse lives on the `pulse` branch)
 ├── AGY-KICKSTART.md              # Paste-and-act oneshot — kickstart a fresh brain
 ├── constellation-reflection.md   # The arc, folded — one spine table
 ├── research/                     # KOMPRES-ULTRA-OMNI: Lossless 42-Topic Atlas (standardgalactic + 8b-is)
@@ -93,4 +82,4 @@ Doctrine unchanged: theory -> code -> test -> doc -> shelf · the corridor is gr
 
 ## 🔔 Background Commit Summary Neural TTS Trigger (`kokoro-tiny`)
 
-Every Git commit across the `8b-is` workspace automatically triggers a `< 2ms` non-blocking `.git/hooks/post-commit` hook that notifies the persistent `kokoro-speak watch-commits` daemon (`127·0·0·1:8420`). The daemon synthesizes a `3`-trit `QuantTern` (`qt:`) `MEM|8` harmonic pre-chime followed by the spoken natural-language commit summary using our local `82M`-parameter ONNX neural TTS engine (`kokoro-tiny`).
+Every Git commit across the `8b-is` workspace automatically triggers a `< 2ms` non-blocking `.git/hooks/post-commit` hook that notifies the persistent `kokoro-speak watch-commits` daemon (`127·0·0·1:8420`). The daemon synthesizes a `3`-trit `QuantTern` (`qt:`) `MEM|8` harmonic pre-chime followed by the spoken natural-language commit summary using our local `82M`-parameter ONNX neural TTS engine (`kokoro-tiny`). Pulse commits on the `pulse` branch are written with git plumbing and do not trigger this hook.
